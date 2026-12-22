@@ -1,0 +1,72 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+async function login(p: Page) {
+  await p.goto('/masuk')
+  await p.getByLabel('Email').fill('raka@mahasiswa.test')
+  await p.getByLabel('Kata sandi', { exact: true }).fill('demo-lokal-123')
+  await p.getByRole('button', { name: 'Masuk', exact: true }).click()
+  await expect(p.getByRole('heading', { name: 'Halo, Raka' })).toBeVisible()
+}
+const a11y = async (p: Page) => (await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => `${n.html.slice(0, 140)} ${n.any[0]?.message ?? ''}`).join(' | ')}`)
+
+test('sandi salah ditolak tanpa membocorkan akun', async ({ page: p }) => {
+  await p.goto('/masuk')
+  await p.getByLabel('Email').fill('tidak-ada@mahasiswa.test')
+  await p.getByLabel('Kata sandi', { exact: true }).fill('salah-sekali')
+  await p.getByRole('button', { name: 'Masuk', exact: true }).click()
+  await expect(p.getByText('Email atau kata sandi salah.')).toBeVisible()
+  await expect(p.getByLabel('Email')).toHaveValue('tidak-ada@mahasiswa.test')
+  expect(await a11y(p)).toEqual([])
+})
+
+test('halaman dijaga, dan akun yang sudah siap tidak bisa kembali ke onboarding', async ({ page: p }) => {
+  for (const u of ['/riwayat', '/rencana', '/simulasi', '/laporan', '/profil', '/onboarding/hasil']) { await p.goto(u); await expect(p).toHaveURL(/\/masuk/) }
+  await login(p)
+  await p.goto('/onboarding/saldo')
+  await expect(p.getByRole('heading', { name: 'Halo, Raka' })).toBeVisible()
+})
+
+test('Beranda demo sama dengan frame 08', async ({ page: p }) => {
+  await login(p)
+  for (const t of ['Kurang Rp180.000', 'dari 12 hari', '±Rp50.000/hari), uangmu habis sekitar Kamis, 5 Nov, 4 hari sebelum uang masuk Senin, 9 Nov.', 'Terapkan batas Rp35.000', 'Rp180.000 disisihkan']) await expect(p.getByText(t).first()).toBeVisible()
+})
+
+for (const width of [390, 360, 1280]) {
+  test(`aksesibilitas dan lebar layar ${width}px`, async ({ page: p }) => {
+    await p.setViewportSize({ width, height: 844 })
+    await login(p)
+    for (const u of ['/', '/riwayat', '/rencana', '/rencana?tab=agenda', '/simulasi?harga=250000', '/laporan', '/profil', '/?catat=1']) {
+      await p.goto(u)
+      await p.waitForLoadState('networkidle')
+      if (u.includes('catat')) await expect(p.getByRole('dialog')).toBeVisible()
+      expect(await p.evaluate(() => document.documentElement.scrollWidth), `${u} meluber`).toBeLessThanOrEqual(width)
+      if (width === 390) expect(await a11y(p), u).toEqual([])
+    }
+  })
+}
+
+test('riwayat: cari, filter, dan ubah lewat keyboard', async ({ page: p }) => {
+  await login(p)
+  await p.goto('/riwayat')
+  await p.getByLabel('Cari transaksi').fill('nasi')
+  await expect(p.getByText('Nasi padang')).toBeVisible()
+  await expect(p.getByText('Martabak')).toHaveCount(0)
+  await p.getByRole('button', { name: /Nasi padang/ }).focus()
+  await p.keyboard.press('Enter')
+  await expect(p.getByRole('dialog', { name: 'Ubah transaksi' })).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await p.getByLabel('Cari transaksi').fill('zzz')
+  await expect(p.getByText('Tidak ada transaksi yang cocok')).toBeVisible()
+})
+
+test('offline menampilkan halaman cadangan, data keuangan tidak disimpan di cache', async ({ page: p, context }) => {
+  await login(p)
+  await p.evaluate(() => navigator.serviceWorker.ready)
+  await p.reload()
+  await context.setOffline(true)
+  await p.goto('/rencana').catch(() => {})
+  await expect(p.getByText('Kamu sedang offline')).toBeVisible()
+  expect(await p.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)))).flat())).toEqual(['/offline.html'])
+})
