@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+
+/* Warna diambil dari piksel frame Figma. Teks redup sedikit digelapkan supaya lolos kontras AA. */
+@theme static {
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --color-bg: #f4f1e8;
+  --color-surface: #fdfcf8;
+  --color-primary: #2f5241;
+  --color-primary-dark: #1f3b2f;
+  --color-soft: #dce5db;
+  --color-hint: #edf1eb;
+  --color-segment: #e3e7de;
+  --color-mint: #cfe0d3;
+  --color-track: #e6e1d6;
+  --color-line: #e8e3d8;
+  --color-ink: #1f2a24;
+  --color-muted: #5f665d;
+  --color-amber: #c9953b;
+  --color-amber-soft: #f5e8cf;
+  --color-amber-ink: #7a5510;
+  --color-danger: #b5553b;
+  --color-danger-light: #e08a6c;
+  --color-danger-soft: #f7dcd1;
+  --color-danger-ink: #8f3a22;
+  --radius-card: 20px;
+  --radius-btn: 14px;
+  --animate-sheet: sheet 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade 0.2s ease-out;
+  @keyframes sheet { from { transform: translateY(100%); } }
+  @keyframes fade { from { opacity: 0; } }
+}
+
+@layer base {
+  html { background: var(--color-bg); color: var(--color-ink); -webkit-tap-highlight-color: transparent; }
+  body { min-height: 100dvh; font-size: 14px; line-height: 1.5; }
+  h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
+  button, select, [type='date'] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  ::placeholder { color: var(--color-muted); opacity: 1; }
+}
+@media (min-width: 640px) { html { background: #e9e5d9; } }
+@media print { html, body, body > div { background: #fff !important; } section, tr { break-inside: avoid; } * { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
