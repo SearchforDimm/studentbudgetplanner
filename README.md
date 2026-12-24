@@ -34,8 +34,9 @@ Masuk dengan `raka@mahasiswa.test` / `demo-lokal-123`. Untuk kembali ke tanggal 
 
 1. Buat project Supabase, lalu `npx supabase link` dan `npx supabase db push`. `supabase/local/` jangan ikut dijalankan; itu tiruan Supabase untuk mode lokal. Setiap ada file baru di `supabase/migrations/`, jalankan `npx supabase db push` lagi **sebelum** deploy kodenya.
 2. Di Supabase > Authentication, aktifkan Google, isi Site URL, dan tambahkan `https://DOMAIN/auth/callback` ke Redirect URLs.
-3. Di Vercel, isi keempat variabel dari `.env.example`. `DATABASE_URL` memakai **Transaction pooler**.
-4. Deploy, lalu coba daftar, login Google, dan reset sandi. Tiga alur ini belum pernah dites dengan Supabase asli.
+3. Di Vercel, isi empat variabel pertama dari `.env.example`. `DATABASE_URL` memakai **Transaction pooler**.
+4. Supaya layar login Google menampilkan domain web (bukan `*.supabase.co`), tambahkan `https://DOMAIN/auth/google` ke **Authorized redirect URIs** di Google Cloud, lalu isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di Vercel. Provider Google di Supabase tetap menyala dengan Client ID yang sama.
+5. Deploy, lalu coba daftar, login Google, dan reset sandi. Tiga alur ini belum pernah dites dengan Supabase asli.
 
 ## Struktur
 

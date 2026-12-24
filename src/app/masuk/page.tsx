@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: PageProps<'/masuk'>) {
           <span className="text-[42px] leading-none font-extrabold tracking-tighter" aria-hidden>12</span>
           <div><p className="font-bold">hari uangmu bisa bertahan</p><p className="text-[13px] text-[#dde6df]">Tahu jawabannya sebelum uang habis, bukan sesudahnya.</p></div>
         </div>
-        <AuthForm failed={(await searchParams).gagal === '1'} />
+        <AuthForm failed={String((await searchParams).gagal ?? '')} />
       </div>
     </main>
   )

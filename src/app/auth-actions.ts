@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { getUser } from '@/lib/auth'
 import { isLocal } from '@/lib/db'
+import { googleUrl, hasGoogle } from '@/lib/google'
 import { localAuth } from '@/lib/local-auth'
 import { displayName, email, password } from '@/lib/schemas'
 import { supabase } from '@/lib/supabase'
@@ -47,6 +48,8 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
 
 export async function signInGoogle(): Promise<AuthState> {
   if (isLocal) return { error: 'Login Google butuh Supabase. Di mode lokal, pakai email.' }
+  if (hasGoogle) redirect(await googleUrl())
+  // Tanpa GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET, tetap lewat alamat Supabase.
   const { data, error } = await (await supabase()).auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${site()}/auth/callback` } })
   if (error || !data.url) return { error: 'Login Google sedang bermasalah. Coba lagi.' }
   redirect(data.url)

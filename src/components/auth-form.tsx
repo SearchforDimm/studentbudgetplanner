@@ -30,7 +30,12 @@ const Notice = ({ state }: { state: AuthState }) => (
   </div>
 )
 
-export function AuthForm({ failed }: { failed: boolean }) {
+const FAILED = new Map([
+  ['1', 'Link-nya tidak bisa dibuka. Kalau tadi konfirmasi email, coba langsung masuk.'],
+  ['google', 'Login Google gagal atau dibatalkan. Coba lagi.'],
+])
+
+export function AuthForm({ failed }: { failed: string }) {
   const [mode, setMode] = useState<'in' | 'up'>('in')
   return (
     <div className="space-y-5">
@@ -41,9 +46,9 @@ export function AuthForm({ failed }: { failed: boolean }) {
   )
 }
 
-function Credentials({ mode, failed }: { mode: 'in' | 'up'; failed: boolean }) {
+function Credentials({ mode, failed }: { mode: 'in' | 'up'; failed: string }) {
   const up = mode === 'up'
-  const [state, action, busy] = useActionState(up ? signUp : signIn, failed ? { error: 'Link-nya tidak bisa dibuka. Kalau tadi konfirmasi email, coba langsung masuk.' } : null)
+  const [state, action, busy] = useActionState(up ? signUp : signIn, FAILED.has(failed) ? { error: FAILED.get(failed) } : null)
   const [google, googleAction, googleBusy] = useActionState(signInGoogle, null)
   return (
     <>
