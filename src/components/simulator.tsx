@@ -1,101 +1,142 @@
 'use client'
 
-import { CalendarClock, CalendarDays, CircleCheck, Minus, Plus, TriangleAlert, OctagonX } from 'lucide-react'
+import { Bell, Bookmark, Minus, Plus } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { saveObligation } from '@/app/actions'
+import { addWish, saveObligation } from '@/app/actions'
 import { CATEGORIES, categoryName, type Slug } from '@/lib/categories'
-import { fmtDay, fmtShort } from '@/lib/date'
+import type { Wish } from '@/lib/data'
+import { diffDays, fmtDay, type Day } from '@/lib/date'
 import { rupiah } from '@/lib/format'
 import type { RunwayInput } from '@/lib/runway/runway'
-import { simulatePurchase, type Simulation } from '@/lib/runway/simulate'
+import { compareOptions, type Options } from '@/lib/runway/simulate'
+import { buttonClass } from './button-class'
 import { CatatButton } from './catat'
-import { AmountInput, Button, Card, CardTitle, DateInput, Field, Progress, Select, inputClass } from './ui'
+import { AmountInput, Badge, Button, Card, CardTitle, Chip, Field, Select, cx, inputClass, type Tone } from './ui'
 import { useAction } from './use-action'
 
-export function Simulator({ input, usage, nextIncomeAmount, initialPrice, urgent }: { input: RunwayInput; usage: { slug: Slug; spent: number; limit: number }[]; nextIncomeAmount: number; initialPrice: number; urgent: boolean }) {
+type Pick = Options['best']
+const RISK = { aman: ['ok', 'Aman'], 'hati-hati': ['warn', 'Hati-hati'], berisiko: ['over', 'Berisiko'] } as const
+
+export function Simulator({ input, usage, next, initial, wishes, stressDaily }: {
+  input: RunwayInput; usage: { slug: Slug; spent: number; limit: number }[]; next: { amount: number; recurrenceDay: number }; initial: { price: number; name: string }; wishes: Wish[]; stressDaily: number
+}) {
+  const [v, setV] = useState({ name: initial.name, full: initial.price, people: 1, category: wishes.find((w) => w.name === initial.name)?.category ?? 'pribadi' as Slug })
+  const [picked, setPicked] = useState<Pick | null>(null)
+  // Pilihan mengikuti saran lagi setiap kali harganya berubah.
+  const set = (p: Partial<typeof v>) => { setV({ ...v, ...p }); setPicked(null) }
+  const price = Math.ceil(v.full / v.people)
+  const r = price > 0 ? compareOptions({ ...input, price, nextIncomeAmount: next.amount, recurrenceDay: next.recurrenceDay }) : null
+  const free = input.balance - input.reserved
+  return (
+    <div className="grid items-start gap-4 *:min-w-0 lg:gap-5 xl:grid-cols-[1fr_1.9fr]">
+      <div className="xl:space-y-5">
+        <Card className="space-y-4">
+          <CardTitle>Mau beli apa?</CardTitle>
+          <Field label="Nama barang (opsional)"><input value={v.name} maxLength={80} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="Sepatu" className={inputClass} /></Field>
+          <Field label="Harga"><AmountInput value={v.full} onChange={(full) => set({ full })} className="text-[24px]! font-extrabold!" /></Field>
+          <p className="flex justify-between gap-3 rounded-btn bg-hint px-4 py-3"><span className="text-muted">Diambil dari uang bebas</span><b>{rupiah(free)}</b></p>
+          <details className="group rounded-btn border border-line px-4">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between text-[13px] font-semibold text-primary">Kategori & patungan<Plus size={16} className="transition-transform group-open:rotate-45" aria-hidden /></summary>
+            <div className="space-y-4 pb-4">
+              <Field label="Kategori"><Select value={v.category} onChange={(e) => setV({ ...v, category: e.target.value as Slug })}>{CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</Select></Field>
+              <div className="flex items-center justify-between gap-3">
+                <div><p className="text-[13px] font-medium">Patungan</p><p className="text-[12px] text-muted" aria-live="polite">{v.people === 1 ? 'Bayar sendiri' : `Dibagi ${v.people} orang, bagianmu ${rupiah(price)}`}</p></div>
+                <div className="flex gap-2">{([[-1, 'Kurangi orang', Minus], [1, 'Tambah orang', Plus]] as const).map(([d, text, Icon]) => <button key={d} type="button" aria-label={text} disabled={v.people + d < 1 || v.people + d > 20} onClick={() => set({ people: v.people + d })} className="grid size-11 place-items-center rounded-full border border-line text-primary disabled:opacity-40"><Icon size={18} aria-hidden /></button>)}</div>
+              </div>
+            </div>
+          </details>
+          {wishes.length > 0 && <div><p className="mb-2 text-[13px] font-medium">Daftar Nanti dulu</p><div className="flex flex-wrap gap-2">{wishes.slice(0, 4).map((w) => <Chip key={w.id} on={w.name === v.name && w.amount === v.full} className="max-w-full" onClick={() => set({ name: w.name, full: w.amount, people: 1, category: w.category })}><span className="truncate">{w.name} {rupiah(w.amount)}</span></Chip>)}</div></div>}
+        </Card>
+        <section className="hidden rounded-card bg-soft p-5 xl:block">
+          <CardTitle>Uji kondisi darurat</CardTitle>
+          <p className="mt-1 mb-4">Batas harianmu sekarang {rupiah(stressDaily)}. Lihat jadinya berapa kalau kiriman telat atau ada biaya mendadak.</p>
+          <Link href="/simulasi?mode=darurat" className={buttonClass('outline', 'w-full')}>Buka Stress Test</Link>
+        </section>
+      </div>
+      {!r ? <p className="rounded-card border border-dashed border-line px-5 py-8 text-center text-muted">Isi harganya untuk membandingkan beli sekarang, tunda, atau batal.</p>
+        : <Result r={r} pick={picked ?? r.best} onPick={setPicked} price={price} name={v.name.trim() || 'Rencana beli'} category={v.category} income={input.nextIncomeDate} today={input.today} wishes={wishes} cat={usage.find((u) => u.slug === v.category)!} />}
+    </div>
+  )
+}
+
+function Result({ r, pick, onPick, price, name, category, income, today, wishes, cat }: {
+  r: Options; pick: Pick; onPick: (p: Pick) => void; price: number; name: string; category: Slug; income: Day; today: Day; wishes: Wish[]; cat: { spent: number; limit: number }
+}) {
   const router = useRouter()
-  const [name, setName] = useState('')
-  const [full, setFull] = useState(initialPrice)
-  const [people, setPeople] = useState(1)
-  const [category, setCategory] = useState<Slug>(urgent ? 'lainnya' : 'pribadi')
-  const [date, setDate] = useState(input.today)
   const [busy, run] = useAction()
-  const price = Math.ceil(full / people)
-  const cat = usage.find((u) => u.slug === category)!
-  const r = price > 0 ? simulatePurchase({ ...input, price, date, nextIncomeAmount, category: cat }) : null
-  const label = name.trim() || (urgent ? 'Biaya mendadak' : 'Rencana beli')
-  const isToday = date === input.today
-  return (
-    <>
-      <Card className="space-y-4">
-        <Field label={urgent ? 'Biaya mendadaknya apa? (opsional)' : 'Mau beli apa? (opsional)'}><input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={urgent ? 'Servis motor' : 'Sepatu'} className={inputClass} /></Field>
-        <Field label="Harga"><AmountInput value={full} onChange={setFull} className="text-[24px]! font-extrabold!" /></Field>
-        <div className="flex items-center justify-between gap-3">
-          <div><p className="text-[13px] font-medium">Patungan</p><p className="text-[12px] text-muted" aria-live="polite">{people === 1 ? 'Bayar sendiri' : `Dibagi ${people} orang, bagianmu ${rupiah(price)}`}</p></div>
-          <div className="flex gap-2">{([[-1, 'Kurangi orang', Minus], [1, 'Tambah orang', Plus]] as const).map(([d, text, Icon]) => <button key={d} type="button" aria-label={text} disabled={people + d < 1 || people + d > 20} onClick={() => setPeople(people + d)} className="grid size-11 place-items-center rounded-full border border-line text-primary disabled:opacity-40"><Icon size={18} aria-hidden /></button>)}</div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Kategori"><Select value={category} onChange={(e) => setCategory(e.target.value as Slug)} className="pl-3! text-[14px]!">{CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</Select></Field>
-          <div><span className="mb-1.5 block text-[13px] font-medium" aria-hidden>Kapan</span><DateInput label="Tanggal beli" icon={CalendarDays} value={date} min={input.today} onChange={setDate} text={isToday ? 'Hari ini' : fmtShort(date)} /></div>
-        </div>
-      </Card>
-      {!r ? <p className="rounded-btn bg-hint px-4 py-3 text-muted">Isi harganya untuk melihat efeknya ke batas harian dan daya tahan uangmu.</p> : (
-        <>
-          <Verdict r={r} later={date >= input.nextIncomeDate} category={category} />
-          <Compare r={r} category={category} />
-          <div className="grid gap-3">
-            {r.saferDate && r.verdict !== 'aman' && <Button variant="soft" onClick={() => setDate(r.saferDate!)}><CalendarClock size={18} aria-hidden />Coba beli {fmtDay(r.saferDate)}</Button>}
-            {isToday && <CatatButton prefill={{ amount: price, category, note: name.trim() }}>Catat sebagai pengeluaran</CatatButton>}
-            <Button variant={isToday ? 'outline' : 'primary'} busy={busy} onClick={() => run(() => saveObligation({ name: label, category, amount: price, dueDate: date, recurrence: 'once', source: 'planned' }), () => { toast.success(`${label} masuk Agenda Biaya`); router.push('/rencana?tab=agenda') })}>Simpan ke rencana</Button>
-          </div>
-        </>
-      )}
-    </>
-  )
-}
-
-const STYLE = {
-  aman: ['bg-soft', 'text-primary', CircleCheck, 'Aman dibeli'],
-  'hati-hati': ['bg-amber-soft', 'text-amber-ink', TriangleAlert, 'Boleh, tapi hati-hati'],
-  'belum-sekarang': ['bg-danger-soft', 'text-danger-ink', OctagonX, 'Belum sekarang'],
-} as const
-
-function Verdict({ r, later, category }: { r: Simulation; later: boolean; category: Slug }) {
-  const [bg, text, Icon, title] = STYLE[r.verdict]
-  const { before: b, after: a } = r
-  const why = later ? (r.verdict === 'aman' ? 'Dibeli setelah uang masuk, jadi batas harianmu sekarang tidak berubah.' : 'Harganya lebih besar dari uang masukmu berikutnya. Kamu perlu menabung dulu.')
-    : a.freeMoney < 0 ? `Uang bebasmu kurang ${rupiah(-a.freeMoney)}. Kebutuhan wajibmu bisa ikut terpakai.`
-    : r.verdict === 'belum-sekarang' ? `Uangmu jadi habis sekitar ${fmtDay(a.runOutDate!)}, sebelum uang masuk ${fmtDay(a.nextIncomeDate)}.`
-    : r.verdict === 'hati-hati' ? (a.safeDailyLimit < b.safeDailyLimit * 0.9 ? `Batas harianmu turun jadi ${rupiah(a.safeDailyLimit)} sampai ${fmtDay(a.nextIncomeDate)}.` : `Anggaran ${categoryName(category)} jadi terpakai ${r.categoryPctAfter}%.`)
-    : 'Batas harianmu hampir tidak berubah.'
-  return (
-    <section aria-live="polite" className={`flex gap-3 rounded-card p-5 ${bg}`}>
-      <Icon size={24} className={`shrink-0 ${text}`} aria-hidden />
-      <div><h2 className={`text-[18px] font-extrabold ${text}`}>{title}</h2><p className="mt-0.5">{why}{r.saferDate && ` Paling aman tunggu ${fmtDay(r.saferDate)}.`}</p></div>
-    </section>
-  )
-}
-
-function Compare({ r, category }: { r: Simulation; category: Slug }) {
-  const { before: b, after: a } = r
-  const rows = [
-    ['Batas aman/hari', rupiah(b.safeDailyLimit), rupiah(a.safeDailyLimit)],
-    ['Sisa hari ini', rupiah(b.remainingToday), rupiah(a.remainingToday)],
-    ['Uang bebas', rupiah(b.freeMoney), rupiah(a.freeMoney)],
-    ['Daya tahan', `${b.runwayDays} dari ${b.daysToIncome} hari`, `${a.runwayDays} dari ${a.daysToIncome} hari`],
-    ['Status', b.status === 'aman' ? 'Aman' : 'Kurang', a.status === 'aman' ? 'Aman' : 'Kurang'],
+  const [tone, riskText] = RISK[r.now.risk], same = { free: r.free, limit: r.daily, runOut: null }
+  const options: { id: Pick; title: string; sub: string; badge: string; tone: Tone; v: { free: number; limit: number; runOut: Day | null }; off?: boolean }[] = [
+    { id: 'sekarang', title: 'Beli sekarang', sub: 'Dibayar hari ini', badge: riskText, tone, v: r.now },
+    { id: 'tunda', title: `Tunda ke ${fmtDay(r.later)}`, sub: r.affordable ? 'Seminggu setelah uang masuk' : 'Lebih mahal dari uang masukmu', badge: r.best === 'tunda' ? 'Disarankan' : r.affordable ? 'Aman' : 'Belum cukup', tone: r.affordable ? 'ok' : 'warn', v: same, off: !r.affordable },
+    { id: 'batal', title: 'Batal beli', sub: 'Simpan ke daftar Nanti dulu', badge: r.best === 'batal' ? 'Disarankan' : 'Paling aman', tone: 'ok', v: same },
   ]
+  const remind = pick === 'tunda' ? r.later : null
+  const saved = wishes.some((w) => w.name === name && w.amount === price && w.remindOn === remind)
+  const pct = cat.limit ? Math.floor(((cat.spent + price) / cat.limit) * 100) : 0
+  const wish = () => run(() => addWish({ name, amount: price, category, remindOn: remind }), () => toast.success(remind ? `Pengingat ${fmtDay(remind)} tersimpan` : 'Masuk daftar Nanti dulu', { description: remind ? 'Muncul di Beranda pada tanggal itu.' : undefined, action: { label: 'Lihat', onClick: () => router.push('/tabungan') } }))
   return (
-    <Card>
-      <CardTitle className="mb-2">Sebelum dan sesudah</CardTitle>
-      <table className="w-full text-[13px]">
-        <thead><tr className="text-left text-muted"><th className="py-2 font-medium"><span className="sr-only">Ukuran</span></th><th className="py-2 text-right font-medium">Sekarang</th><th className="py-2 text-right font-medium">Kalau beli</th></tr></thead>
-        <tbody>{rows.map(([k, x, y]) => <tr key={k} className="border-t border-line"><th scope="row" className="py-3 text-left font-medium">{k}</th><td className="py-3 text-right">{x}</td><td className="py-3 pl-2 text-right font-bold">{y}</td></tr>)}</tbody>
-      </table>
-      <div className="border-t border-line pt-3"><div className="mb-2 flex justify-between text-[13px]"><span className="font-medium">{categoryName(category)}</span><span>{r.categoryPctBefore}% → <b>{r.categoryPctAfter}%</b></span></div>
-        <Progress value={r.categoryPctAfter} tone={r.categoryPctAfter >= 100 ? 'over' : r.categoryPctAfter >= 80 ? 'warn' : 'ok'} label={`Pemakaian ${categoryName(category)} kalau beli`} /></div>
-    </Card>
+    <div className="space-y-4 lg:space-y-5">
+      <fieldset className="lg:rounded-card lg:border lg:border-line lg:bg-surface lg:p-5">
+        <legend className="sr-only">Bandingkan 3 skenario</legend>
+        <div className="mb-3 flex items-baseline justify-between"><CardTitle aria-hidden>Bandingkan 3 skenario</CardTitle><span className="text-[13px] text-muted">Ketuk untuk detail</span></div>
+        <div className="grid gap-3 lg:grid-cols-3">
+          {options.map((o) => (
+            <label key={o.id} className={cx('block rounded-[18px] border-2 bg-surface p-4 xl:p-3.5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary', o.off ? 'opacity-60' : 'cursor-pointer', pick === o.id ? 'border-primary' : 'border-line')}>
+              <input type="radio" name="skenario" className="sr-only" checked={pick === o.id} disabled={o.off} onChange={() => onPick(o.id)} />
+              <span className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:items-start"><b className="text-[15px]">{o.title}</b><Badge tone={o.tone}>{o.badge}</Badge></span>
+              <span className="block text-[12px] text-muted">{o.sub}</span>
+              <span className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3 lg:grid-cols-1">
+                {([['Uang bebas', rupiah(o.v.free), o.v.free < 0], ['Batas/hari', rupiah(o.v.limit), o.v.limit < r.daily], [o.v.runOut ? 'Uang habis' : 'Cukup sampai', o.v.runOut ? `~${fmtDay(o.v.runOut)}` : fmtDay(income), !!o.v.runOut]] as const).map(([k, x, bad]) => (
+                  <span key={k} className="block lg:flex lg:items-baseline lg:justify-between lg:gap-2"><span className="block text-[12px] whitespace-nowrap text-muted">{k}</span><b className={cx('whitespace-nowrap', bad && 'text-danger-ink')}>{x}</b></span>
+                ))}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <Card aria-live="polite">
+        <CardTitle>{pick === 'sekarang' ? `Kalau ${name} dibeli sekarang` : pick === 'tunda' ? `Kalau ditunda ke ${fmtDay(r.later)}` : 'Kalau batal beli'}</CardTitle>
+        <p className="mt-1.5">{pick === 'sekarang' ? nowText(r, income, today)
+          : pick === 'tunda' ? `Periode ini tetap dengan batas ${rupiah(r.daily)}/hari. ${name} dibayar dari uang masuk ${fmtDay(income)}, jadi batas harian periode berikutnya turun sekitar ${rupiah(r.nextPeriodCut)}.`
+          : `${rupiah(price)} tetap jadi uang bebas, dan batas harianmu tetap ${rupiah(r.daily)} sampai ${fmtDay(income)}.`}
+          {pick === 'sekarang' && pct >= 80 && ` Anggaran ${categoryName(category)} jadi terpakai ${pct}%.`}</p>
+        {r.chart.start > 0 && <SpendChart r={r} today={today} income={income} />}
+        <div className="mt-5 grid gap-3 lg:flex">
+          {pick === 'sekarang' ? <CatatButton prefill={{ amount: price, category, note: name === 'Rencana beli' ? '' : name }}>Catat sebagai pengeluaran</CatatButton>
+            : <Button busy={busy} disabled={saved} onClick={wish}>{remind ? <Bell size={18} aria-hidden /> : <Bookmark size={18} aria-hidden />}{saved ? 'Sudah tersimpan' : remind ? `Ingatkan aku ${fmtDay(remind)}` : 'Simpan ke Nanti dulu'}</Button>}
+          {pick === 'tunda' && <Button variant="outline" busy={busy} onClick={() => run(() => saveObligation({ name, category, amount: price, dueDate: r.later, recurrence: 'once', source: 'planned' }), () => { toast.success(`${name} masuk Agenda Biaya`); router.push('/rencana?tab=agenda#agenda') })}>Sisihkan di Agenda Biaya</Button>}
+        </div>
+        <p className="mt-4 text-[13px] text-muted">Asumsi: belanja harian mengikuti batas {rupiah(r.daily)}.{r.kurang && ` Dengan pola sekarang (±${rupiah(r.avg)}/hari), semua skenario habis lebih cepat.`}</p>
+      </Card>
+    </div>
+  )
+}
+
+function nowText(r: Options, income: Day, today: Day) {
+  if (r.now.free < 0) return `Uang bebasmu kurang ${rupiah(-r.now.free)}. Kebutuhan wajibmu bisa ikut terpakai.`
+  if (!r.now.runOut) return r.now.limit === r.daily ? `Batas harianmu tetap ${rupiah(r.daily)} sampai ${fmtDay(income)}.` : `Batas harianmu turun sedikit jadi ${rupiah(r.now.limit)} sampai ${fmtDay(income)}.`
+  const early = diffDays(r.now.runOut, income)
+  return `Batas harianmu turun dari ${rupiah(r.daily)} jadi ${rupiah(r.now.limit)}. Kalau tetap belanja ${rupiah(r.daily)}/hari, uang bebas habis ${r.now.runOut === today ? 'hari ini' : `sekitar ${fmtDay(r.now.runOut)}`}, ${early} hari sebelum uang masuk.`
+}
+
+function SpendChart({ r, today, income }: { r: Options; today: Day; income: Day }) {
+  const { start, left, end } = r.chart, keep = Math.max(0, start - r.daily * r.days), min = Math.min(0, end, left), y = (v: number) => ((start - v) / (start - min)) * 100
+  const line = { fill: 'none', strokeWidth: 3, vectorEffect: 'non-scaling-stroke', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+  return (
+    <div className="mt-5" role="img" aria-label={`Uang bebas dari hari ini sampai ${fmtDay(income)}. Tunda atau batal: ${rupiah(start)} turun ke ${rupiah(keep)}. Beli sekarang: ${rupiah(left)} turun ke ${rupiah(end)}.`}>
+      <div className="relative h-40 lg:h-48">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+          <line x1="0" x2="100" y1={y(0)} y2={y(0)} stroke="#5f665d" strokeWidth="1" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+          <polyline points={`0,0 100,${y(keep)}`} stroke="var(--color-primary)" {...line} />
+          <polyline points={`0,0 0,${y(left)} 100,${y(end)}`} stroke="var(--color-danger)" {...line} />
+        </svg>
+        <span className="absolute left-1 text-[12px] text-muted" style={{ top: `${y(0)}%` }}>Rp0</span>
+      </div>
+      <div className="mt-2 flex justify-between text-[12px] text-muted"><span>Hari ini, {fmtDay(today)}</span><span>Uang masuk {fmtDay(income)}</span></div>
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]"><span className="flex items-center gap-2"><i className="h-0.5 w-5 bg-primary" />Tunda atau batal</span><span className="flex items-center gap-2"><i className="h-0.5 w-5 bg-danger" />Beli sekarang</span></div>
+    </div>
   )
 }

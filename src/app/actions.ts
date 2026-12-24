@@ -7,7 +7,7 @@ import { today } from '@/lib/clock'
 import { asUser, type Query } from '@/lib/db'
 import type { Day } from '@/lib/date'
 import * as m from '@/lib/mutations'
-import { amount, amountOrZero, day, displayName, eventInput, id, obligationInput, setupInput, slug, sourceInput, transactionInput } from '@/lib/schemas'
+import { alertsInput, amount, amountOrZero, avatarInput, day, eventInput, feedbackInput, goalInput, id, obligationInput, profileInput, setupInput, slug, sourceInput, transactionInput, wishInput } from '@/lib/schemas'
 
 export type Result<T = void> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -54,12 +54,22 @@ export const applyPreset = async (preset: unknown, total: unknown) =>
 export const setLimit = async (category: unknown, limit: unknown) => run(z.object({ category: slug, limit: amountOrZero }), { category, limit }, (c, i) => m.setLimit(c, i.category, i.limit))
 export const setDailyLimit = async (on: unknown) => run(z.boolean(), on, (c, i) => m.setDailyLimit(c, i))
 export const setAdaptive = async (on: unknown) => run(z.boolean(), on, (c, i) => m.setAdaptive(c, i))
-export const setAlerts = async (warn80: unknown, warn100: unknown) => run(z.object({ a: z.boolean(), b: z.boolean() }), { a: warn80, b: warn100 }, (c, i) => none(m.setAlerts(c, i.a, i.b)))
+export const setAlerts = async (input: unknown) => run(alertsInput, input, (c, i) => none(m.setAlerts(c, i)))
+
+export const saveGoal = async (input: unknown, goalId: unknown = null) => run(z.object({ g: goalInput, id: id.nullable() }), { g: input, id: goalId }, (c, i) => m.saveGoal(c, i.g, i.id))
+export const moveSavings = async (goalId: unknown, value: unknown, back: unknown = false) =>
+  run(z.object({ id, amount, back: z.boolean() }), { id: goalId, amount: value, back }, (c, i) => m.moveSavings(c, i.id, i.back ? -i.amount : i.amount))
+export const lockBuffer = async (value: unknown) => run(amount, value, (c, i) => m.lockBuffer(c, i))
+export const deleteGoal = async (input: unknown) => run(id, input, (c, i) => m.deleteGoal(c, i))
+export const addWish = async (input: unknown) => run(wishInput, input, (c, i) => none(m.addWish(c, i)))
+export const deleteWish = async (input: unknown) => run(id, input, (c, i) => none(m.deleteWish(c, i)))
 
 export const receiveIncome = async (sourceId: unknown, value: unknown, nextDate: unknown) =>
   run(z.object({ id, amount, nextDate: day }), { id: sourceId, amount: value, nextDate }, (c, i) => m.receiveIncome(c, i.id, i.amount, i.nextDate))
 export const updateSource = async (sourceId: unknown, input: unknown) =>
   run(z.object({ id, x: sourceInput.omit({ kind: true }) }), { id: sourceId, x: input }, (c, i) => m.updateSource(c, i.id, i.x))
 export const adjustBalance = async (total: unknown) => run(amountOrZero, total, (c, i) => m.adjustBalance(c, i))
-export const updateProfile = async (name: unknown, busyDays: unknown) =>
-  run(z.object({ name: displayName, busyDays: z.array(z.number().int().min(0).max(6)).max(7) }), { name, busyDays }, (c, i) => none(m.updateProfile(c, i.name, i.busyDays)))
+export const updateProfile = async (input: unknown) => run(profileInput, input, (c, i) => none(m.updateProfile(c, i)))
+export const setAvatar = async (input: unknown) => run(avatarInput, input, (c, i) => none(m.setAvatar(c, i)))
+export const sendFeedback = async (input: unknown) => run(feedbackInput, input, (c, i) => none(m.sendFeedback(c, i.kind, i.message)))
+export const deleteAccount = async () => run(z.undefined(), undefined, (c) => none(m.deleteAccount(c)))

@@ -4,10 +4,12 @@ import { categoryName, type Slug } from './categories'
 import { now } from './clock'
 import { addDays, dayOfMonth, jakartaDay, jakartaTime, nextOccurrence, type Day } from './date'
 import type { Query } from './db'
-import { initialLimits, loadObligations, loadState, saveLimits, type State } from './data'
+import { initialLimits, loadGoals, loadObligations, loadState, saveLimits, type Alerts, type State } from './data'
+import { rupiah } from './format'
+import { EMERGENCY_NAME } from './runway/savings'
 import { crossedThreshold, suggestMove, type Move, type Preset } from './runway/budget'
 import type { Obligation } from './runway/runway'
-import type { EventInput, ObligationInput, SetupInput, sourceInput, TransactionInput } from './schemas'
+import type { EventInput, GoalInput, ObligationInput, ProfileInput, SetupInput, sourceInput, TransactionInput, WishInput } from './schemas'
 
 /** Pesan yang aman ditampilkan ke pengguna. */
 export class UserError extends Error {}
@@ -209,8 +211,56 @@ export async function setAdaptive(c: Ctx, on: boolean) {
   await c.q('update periods set adaptive_ratio = $2::float8, daily_limit_override = null where id = $1::text::uuid', [period.id, on ? adaptive!.ratio : null])
 }
 
-export const setAlerts = (c: Ctx, warn80: boolean, warn100: boolean) => c.q(`insert into alert_settings (user_id, warn_80, warn_100) values ($1::text::uuid, $2, $3)
-  on conflict (user_id) do update set warn_80 = excluded.warn_80, warn_100 = excluded.warn_100`, [c.userId, warn80, warn100])
+export const setAlerts = (c: Ctx, a: Alerts) => c.q(`insert into alert_settings (user_id, warn_80, warn_100, remind_daily, remind_agenda, weekly_summary)
+  values ($1::text::uuid, $2, $3, $4, $5, $6) on conflict (user_id) do update set warn_80 = excluded.warn_80, warn_100 = excluded.warn_100,
+    remind_daily = excluded.remind_daily, remind_agenda = excluded.remind_agenda, weekly_summary = excluded.weekly_summary`, [c.userId, a.warn80, a.warn100, a.daily, a.agenda, a.weekly])
+
+// ---------- Tabungan & Nanti dulu ----------
+
+const addMove = (c: Ctx, goalId: string, amount: number, fromBalance = true) =>
+  c.q('insert into savings_moves (user_id, goal_id, amount, from_balance) values ($1::text::uuid, $2::text::uuid, $3::bigint, $4)', [c.userId, goalId, amount, fromBalance])
+
+export async function saveGoal(c: Ctx, g: GoalInput, id: string | null) {
+  if (id) {
+    one(await c.q('update savings_goals set name = $2, target_amount = $3::bigint, target_date = $4::text::date where id = $1::text::uuid and not archived returning 1', [id, g.name, g.target, g.targetDate]), 'Target tidak ditemukan.')
+    return
+  }
+  const [{ id: created }] = await c.q<{ id: string }>(`insert into savings_goals (user_id, kind, name, target_amount, target_date)
+    values ($1::text::uuid, 'goal', $2, $3::bigint, $4::text::date) returning id::text`, [c.userId, g.name, g.target, g.targetDate])
+  // Uang yang sudah terkumpul sebelumnya memang di luar saldo harian.
+  if (g.already) await addMove(c, created, g.already, false)
+}
+
+/** Positif: saldo → tabungan. Negatif: tabungan → saldo. */
+export async function moveSavings(c: Ctx, goalId: string, amount: number) {
+  one(await c.q('select 1 from savings_goals where id = $1::text::uuid and not archived for update', [goalId]), 'Target tidak ditemukan.')
+  if (amount > 0) {
+    const { runway } = await mustState(c)
+    if (amount > runway.freeMoney) throw new UserError(runway.freeMoney > 0 ? `Uang bebasmu tinggal ${rupiah(runway.freeMoney)}.` : 'Belum ada uang bebas yang bisa dipindahkan.')
+  } else {
+    const saved = (await loadGoals(c.q)).find((g) => g.id === goalId)?.saved ?? 0
+    if (-amount > saved) throw new UserError(`Isinya tinggal ${rupiah(saved)}.`)
+  }
+  await addMove(c, goalId, amount)
+}
+
+/** Kunci buffer dari Stress Test ke dana darurat; dibuat kalau belum ada, dengan target tiga kalinya. */
+export async function lockBuffer(c: Ctx, amount: number) {
+  await c.q(`insert into savings_goals (user_id, kind, name, target_amount) values ($1::text::uuid, 'emergency', $2, $3::bigint)
+    on conflict (user_id) where kind = 'emergency' and not archived do nothing`, [c.userId, EMERGENCY_NAME, amount * 3])
+  await moveSavings(c, (await loadGoals(c.q)).find((g) => g.kind === 'emergency')!.id, amount)
+}
+
+/** Isinya kembali ke saldo; riwayat pindahannya disimpan supaya saldo tetap benar. */
+export async function deleteGoal(c: Ctx, id: string) {
+  const g = one((await loadGoals(c.q)).filter((x) => x.id === id && x.kind === 'goal'), 'Target tidak ditemukan.')
+  if (g.saved > 0) await moveSavings(c, id, -g.saved)
+  await c.q('update savings_goals set archived = true where id = $1::text::uuid', [id])
+}
+
+export const addWish = (c: Ctx, w: WishInput) => c.q('insert into wishes (user_id, name, amount, category, remind_on) values ($1::text::uuid, $2, $3::bigint, $4, $5::text::date)',
+  [c.userId, w.name, w.amount, w.category, w.remindOn])
+export const deleteWish = (c: Ctx, id: string) => c.q('delete from wishes where id = $1::text::uuid', [id])
 
 // ---------- Uang masuk & profil ----------
 
@@ -248,5 +298,8 @@ export async function adjustBalance(c: Ctx, total: number) {
     on conflict (user_id, kind) do update set opening_balance = accounts.opening_balance + excluded.opening_balance`, [c.userId, total - s.balance])
 }
 
-export const updateProfile = (c: Ctx, name: string, busyDays: number[]) =>
-  c.q('update profiles set display_name = $1, busy_days = $2::text::smallint[]', [name, `{${busyDays.join(',')}}`])
+export const updateProfile = (c: Ctx, p: ProfileInput) =>
+  c.q('update profiles set display_name = $1, busy_days = $2::text::smallint[], campus = $3, study = $4, residence = $5', [p.name, `{${p.busyDays.join(',')}}`, p.campus, p.study, p.residence])
+export const setAvatar = (c: Ctx, avatar: string | null) => c.q('update profiles set avatar = $1', [avatar])
+export const sendFeedback = (c: Ctx, kind: string, message: string) => c.q('insert into feedback (user_id, kind, message) values ($1::text::uuid, $2, $3)', [c.userId, kind, message])
+export const deleteAccount = (c: Ctx) => c.q('select public.delete_account()')

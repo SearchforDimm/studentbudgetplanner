@@ -44,7 +44,7 @@ await pg.transaction(async (db) => {
     [EMAIL, `${salt}:${scryptSync(PASSWORD, salt, 32).toString('hex')}`])
   const income = 1_500_000, laundry = 60_000
   const out = tx.reduce((s, t) => s + t[3] * 1000, 0) + laundry
-  await db.query(`insert into profiles (id, display_name, onboarded_at) values ($1, 'Raka', '2026-09-09T08:00+07')`, [id])
+  await db.query(`insert into profiles (id, display_name, campus, study, residence, onboarded_at) values ($1, 'Raka', 'UNJ', 'PTIK', 'kos', '2026-09-09T08:00+07')`, [id])
   await db.query(`insert into accounts (user_id, kind, opening_balance) values ($1, 'total', $2)`, [id, 578_000 + out - income])
   await db.query(`insert into income_sources (user_id, kind, amount, next_date, recurring, recurrence_day) values ($1, 'parents', $2, '2026-11-09', true, 9)`, [id, income])
   await db.query(`insert into transactions (user_id, type, amount, occurred_at, note) values ($1, 'income', $2, '2026-10-09T08:00+07', 'Kiriman orang tua')`, [id, income])
@@ -60,6 +60,14 @@ await pg.transaction(async (db) => {
   await ob('Cetak tugas UTS', 'fotokopi', 40_000, '2026-11-03', 'once', 'academic', ev.id)
   await ob('Iuran himpunan', 'iuran', 30_000, '2026-11-06', 'once', 'organization')
   await db.query(`insert into transactions (user_id, type, amount, category, occurred_at, note, obligation_id, obligation_due) values ($1, 'expense', $2, 'laundry', '2026-10-01T10:00+07', 'Laundry bulanan', $3, '2026-10-01')`, [id, laundry, l.id])
+
+  // Uang di tabungan sudah terpisah sejak awal, jadi saldo harian tetap Rp578.000.
+  for (const [kind, name, target, date, saved] of [['emergency', 'Dana darurat', 300, null, 100], ['goal', 'Tiket pulang kampung', 350, '2026-12-20', 210], ['goal', 'Servis laptop', 450, '2027-02-28', 150]] as const) {
+    const { rows: [g] } = await db.query<{ id: string }>(`insert into savings_goals (user_id, kind, name, target_amount, target_date, created_at) values ($1, $2, $3, $4, $5, '2026-09-09T08:00+07') returning id::text`, [id, kind, name, target * 1000, date])
+    await db.query('insert into savings_moves (user_id, goal_id, amount, from_balance) values ($1, $2, $3, false)', [id, g.id, saved * 1000])
+  }
+  for (const [name, amount, category, remind] of [['Sepatu sneakers', 250, 'pribadi', '2026-11-16'], ['Langganan musik', 55, 'lainnya', null], ['Nongkrong ulang tahun teman', 80, 'jajan', null]] as const)
+    await db.query('insert into wishes (user_id, name, amount, category, remind_on) values ($1, $2, $3, $4, $5)', [id, name, amount * 1000, category, remind])
 
   const limits = { makan: 500, jajan: 200, pribadi: 180, transport: 150, fotokopi: 45, laundry: 60, iuran: 30, lainnya: 85 }
   for (const [start, end] of [['2026-09-09', '2026-10-08'], ['2026-10-09', '2026-11-08']]) {

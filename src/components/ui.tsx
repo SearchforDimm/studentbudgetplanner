@@ -81,9 +81,9 @@ export function Sheet({ title, onClose, children, icon }: { title: string; onClo
     <Dialog.Root open onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 animate-fade bg-black/50" />
-        <Dialog.Content aria-describedby={undefined} className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-[480px] animate-sheet flex-col rounded-t-[24px] bg-surface outline-none">
-          <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-track" aria-hidden />
-          <div className="overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <Dialog.Content aria-describedby={undefined} className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-[480px] animate-sheet flex-col rounded-t-[24px] bg-surface outline-none lg:inset-y-0 lg:my-auto lg:h-fit lg:animate-fade lg:rounded-[24px]">
+          <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-track lg:hidden" aria-hidden />
+          <div className="overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:p-6">
             <div className="mb-4 flex min-h-11 items-start justify-between gap-3">
               {icon ?? <Dialog.Title className="self-center text-[19px] font-bold">{title}</Dialog.Title>}
               <Dialog.Close aria-label="Tutup" className="grid size-11 shrink-0 place-items-center rounded-full bg-hint"><X size={18} aria-hidden /></Dialog.Close>

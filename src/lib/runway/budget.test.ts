@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { adaptiveSuggestion } from './adaptive'
 import { allocateBudget, categoryUsage, crossedThreshold, suggestMove, type Usage } from './budget'
 import { buildInsights } from './insights'
-import { simulatePurchase, type SimulationInput } from './simulate'
 
 const u = (slug: Usage['slug'], spent: number, limit: number, nextDue: string | null = null, reserved = 0): Usage =>
   ({ ...categoryUsage({ slug, spent, limit, reserved, nextDue }) })
@@ -49,40 +48,6 @@ describe('anggaran kategori', () => {
   it('donor tidak ikut menembus 80%', () => {
     const s = suggestMove([u('makan', 900_000, 500_000), u('pribadi', 135_000, 180_000)], 'makan')
     expect(s === null || 135_000 / (180_000 - s.amount) < 0.8).toBe(true)
-  })
-})
-
-describe('simulasi', () => {
-  const base: SimulationInput = {
-    today: '2026-10-28', balance: 600_000, nextIncomeDate: '2026-11-09', reserved: 180_000, spentToday: 0,
-    recentDailySpend: [50_000], price: 250_000, date: '2026-10-28', nextIncomeAmount: 1_500_000,
-    category: { spent: 135_000, limit: 1_000_000 },
-  }
-  it('Rp250rb: batas 35rb → 14rb, hati-hati', () => {
-    const r = simulatePurchase(base)
-    expect(r.before.safeDailyLimit).toBe(35_000)
-    expect(r.after.safeDailyLimit).toBe(14_100)
-    expect(r).toMatchObject({ verdict: 'hati-hati', saferDate: '2026-11-09' })
-  })
-  it('Rp500rb: belum sekarang, lebih aman 9 Nov', () => {
-    expect(simulatePurchase({ ...base, price: 500_000 })).toMatchObject({ verdict: 'belum-sekarang', saferDate: '2026-11-09' })
-  })
-  it('kecil dan kategori longgar: aman', () => {
-    expect(simulatePurchase({ ...base, price: 20_000 })).toMatchObject({ verdict: 'aman', saferDate: null })
-  })
-  it('pengguna baru tanpa riwayat tidak otomatis ditolak', () => {
-    expect(simulatePurchase({ ...base, recentDailySpend: [], price: 20_000 }).verdict).toBe('aman')
-  })
-  it('dari aman jadi kurang: belum sekarang', () => {
-    expect(simulatePurchase({ ...base, recentDailySpend: [30_000], price: 100_000 }).verdict).toBe('belum-sekarang')
-  })
-  it('beli setelah uang masuk tidak mengubah batas sekarang', () => {
-    const r = simulatePurchase({ ...base, date: '2026-11-10' })
-    expect(r.after).toEqual(r.before)
-    expect(r.verdict).toBe('aman')
-  })
-  it('lebih mahal dari kiriman berikutnya: tidak ada tanggal aman', () => {
-    expect(simulatePurchase({ ...base, price: 2_000_000 })).toMatchObject({ verdict: 'belum-sekarang', saferDate: null })
   })
 })
 

@@ -40,3 +40,16 @@ export const transactionInput = z.object({
 export type TransactionInput = z.infer<typeof transactionInput>
 export type ObligationInput = z.infer<typeof obligationInput>
 export type EventInput = z.infer<typeof eventInput>
+
+export const goalInput = z.object({ name: name80, target: amount, targetDate: day.nullable(), already: amountOrZero })
+export const wishInput = z.object({ name: name80, amount, category: slug, remindOn: day.nullable() })
+const text80 = z.string().trim().max(80, 'Terlalu panjang')
+export const profileInput = z.object({
+  name: displayName, busyDays: z.array(z.number().int().min(0).max(6)).max(7), campus: text80, study: text80, residence: z.enum(['kos', 'ortu']).nullable(),
+})
+export const avatarInput = z.string().max(40_000, 'Fotonya terlalu besar').regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, 'Fotonya tidak bisa dibaca').nullable()
+export const alertsInput = z.object({ warn80: z.boolean(), warn100: z.boolean(), daily: z.boolean(), agenda: z.boolean(), weekly: z.boolean() })
+export const feedbackInput = z.object({ kind: z.enum(['saran', 'masalah', 'lainnya']), message: z.string().trim().min(1, 'Tulis pesannya dulu').max(2000, 'Pesannya terlalu panjang') })
+export type GoalInput = z.infer<typeof goalInput>
+export type WishInput = z.infer<typeof wishInput>
+export type ProfileInput = z.infer<typeof profileInput>

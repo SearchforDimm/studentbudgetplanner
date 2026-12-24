@@ -21,7 +21,7 @@ test('sandi salah ditolak tanpa membocorkan akun', async ({ page: p }) => {
 })
 
 test('halaman dijaga, dan akun yang sudah siap tidak bisa kembali ke onboarding', async ({ page: p }) => {
-  for (const u of ['/riwayat', '/rencana', '/simulasi', '/laporan', '/profil', '/onboarding/hasil']) { await p.goto(u); await expect(p).toHaveURL(/\/masuk/) }
+  for (const u of ['/riwayat', '/rencana', '/simulasi', '/laporan', '/profil', '/tabungan', '/bantuan', '/ekspor', '/onboarding/hasil']) { await p.goto(u); await expect(p).toHaveURL(/\/masuk/) }
   await login(p)
   await p.goto('/onboarding/saldo')
   await expect(p.getByRole('heading', { name: 'Halo, Raka' })).toBeVisible()
@@ -29,22 +29,32 @@ test('halaman dijaga, dan akun yang sudah siap tidak bisa kembali ke onboarding'
 
 test('Beranda demo sama dengan frame 08', async ({ page: p }) => {
   await login(p)
-  for (const t of ['Kurang Rp180.000', 'dari 12 hari', '±Rp50.000/hari), uangmu habis sekitar Kamis, 5 Nov, 4 hari sebelum uang masuk Senin, 9 Nov.', 'Terapkan batas Rp35.000', 'Rp180.000 disisihkan']) await expect(p.getByText(t).first()).toBeVisible()
+  for (const t of ['Kurang Rp180.000', 'dari 12 hari', '±Rp50.000/hari), uangmu habis sekitar Kamis, 5 Nov, 4 hari sebelum uang masuk Senin, 9 Nov.', 'Terapkan batas Rp35.000', 'Rp180.000 disisihkan']) await expect(p.getByText(t).filter({ visible: true }).first()).toBeVisible()
 })
 
-for (const width of [390, 360, 1280]) {
+for (const width of [390, 360, 1024, 1440]) {
   test(`aksesibilitas dan lebar layar ${width}px`, async ({ page: p }) => {
     await p.setViewportSize({ width, height: 844 })
     await login(p)
-    for (const u of ['/', '/riwayat', '/rencana', '/rencana?tab=agenda', '/simulasi?harga=250000', '/laporan', '/profil', '/?catat=1']) {
+    for (const u of ['/', '/riwayat', '/rencana', '/rencana?tab=agenda', '/simulasi?harga=250000', '/simulasi?mode=darurat', '/laporan', '/laporan?rentang=3bulan', '/profil', '/tabungan', '/bantuan', '/?catat=1']) {
       await p.goto(u)
       await p.waitForLoadState('networkidle')
       if (u.includes('catat')) await expect(p.getByRole('dialog')).toBeVisible()
       expect(await p.evaluate(() => document.documentElement.scrollWidth), `${u} meluber`).toBeLessThanOrEqual(width)
-      if (width === 390) expect(await a11y(p), u).toEqual([])
+      if (width === 390 || width === 1440) expect.soft(await a11y(p), u).toEqual([])
     }
   })
 }
+
+test('desktop: menu samping menggantikan menu bawah', async ({ page: p }) => {
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await login(p)
+  await expect(p.getByRole('navigation', { name: 'Menu utama' })).toBeHidden()
+  for (const [link, title] of [['Riwayat transaksi', 'Catat & Riwayat'], ['Tabungan & darurat', 'Tabungan & Dana Darurat'], ['Akun Raka', 'Akun']]) {
+    await p.getByRole('link', { name: link }).click()
+    await expect(p.getByRole('heading', { name: title, level: 1 })).toBeVisible()
+  }
+})
 
 test('riwayat: cari, filter, dan ubah lewat keyboard', async ({ page: p }) => {
   await login(p)

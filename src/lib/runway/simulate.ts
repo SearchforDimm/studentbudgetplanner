@@ -1,36 +1,39 @@
-import type { Day } from '../date'
-import { computeRunway, type Runway, type RunwayInput } from './runway'
+import { addDays, addMonths, diffDays, type Day } from '../date'
+import { computeRunway, floorTo, type RunwayInput } from './runway'
 
-export type Verdict = 'aman' | 'hati-hati' | 'belum-sekarang'
-export type SimulationInput = RunwayInput & {
-  price: number
-  date: Day
-  nextIncomeAmount: number
-  category: { spent: number; limit: number }
+export type Risk = 'aman' | 'hati-hati' | 'berisiko'
+/** Turun kurang dari 10% masih aman; kehilangan lebih dari 40% batas harian berisiko. */
+const riskOf = (after: number, before: number): Risk => (after <= 0 || after < before * 0.6 ? 'berisiko' : after < before * 0.9 ? 'hati-hati' : 'aman')
+const lastsFor = (free: number, daily: number, days: number) => (daily > 0 && free > 0 ? Math.min(days, Math.floor(free / daily)) : 0)
+/** Perbandingan memakai batas rata supaya angka hari kuliah dan akhir pekan tidak tercampur. */
+const evenly = (i: RunwayInput) => computeRunway({ ...i, adaptive: null })
+
+export type Options = ReturnType<typeof compareOptions>
+/** Beli sekarang, tunda seminggu setelah uang masuk, atau batal. */
+export function compareOptions(i: RunwayInput & { price: number; nextIncomeAmount: number; recurrenceDay: number }) {
+  const before = evenly(i), after = evenly({ ...i, reserved: i.reserved + i.price })
+  const daily = before.safeDailyLimit, days = before.daysToIncome
+  const risk = riskOf(after.safeDailyLimit, daily)
+  const affordable = i.price <= i.nextIncomeAmount
+  const left = before.freeAtStart - i.price
+  return {
+    days, daily, free: before.freeMoney, kurang: before.status === 'kurang', avg: before.avgDailySpend,
+    now: { free: after.freeMoney, limit: after.safeDailyLimit, risk, runOut: risk === 'aman' ? null : addDays(i.today, lastsFor(left, daily, days)) },
+    later: addDays(i.nextIncomeDate, 7), affordable,
+    nextPeriodCut: floorTo(i.price / diffDays(i.nextIncomeDate, addMonths(i.nextIncomeDate, 1, i.recurrenceDay)), 100),
+    best: risk === 'aman' ? 'sekarang' as const : affordable ? 'tunda' as const : 'batal' as const,
+    chart: { start: before.freeAtStart, left, end: left - daily * days },
+  }
 }
-export type Simulation = {
-  before: Runway
-  after: Runway
-  categoryPctBefore: number
-  categoryPctAfter: number
-  verdict: Verdict
-  saferDate: Day | null
-}
 
-export function simulatePurchase(i: SimulationInput): Simulation {
-  const before = computeRunway(i)
-  const later = i.date >= i.nextIncomeDate
-  // Pembelian disisihkan seperti kebutuhan wajib, jadi batas hari ini ikut turun.
-  const after = later ? before : computeRunway({ ...i, reserved: i.reserved + i.price })
-  const pct = (n: number) => (i.category.limit > 0 ? Math.floor((n / i.category.limit) * 100) : n > 0 ? 100 : 0)
-  const categoryPctBefore = pct(i.category.spent)
-  const categoryPctAfter = later ? categoryPctBefore : pct(i.category.spent + i.price)
-  const affordableLater = i.price <= i.nextIncomeAmount
-
-  let verdict: Verdict = 'aman'
-  if (later) verdict = affordableLater ? 'aman' : 'belum-sekarang'
-  else if (after.freeMoney < 0 || (before.status === 'aman' && after.status === 'kurang')) verdict = 'belum-sekarang'
-  else if (after.safeDailyLimit < before.safeDailyLimit * 0.9 || categoryPctAfter >= 80) verdict = 'hati-hati'
-
-  return { before, after, categoryPctBefore, categoryPctAfter, verdict, saferDate: verdict !== 'aman' && !later && affordableLater ? i.nextIncomeDate : null }
+export type Stress = ReturnType<typeof stressTest>
+/** Uang masuk telat `late` hari dan ada biaya tambahan `cost`. */
+export function stressTest(i: RunwayInput, { late, cost }: { late: number; cost: number }) {
+  const before = evenly(i)
+  const daily = before.safeDailyLimit, days = before.daysToIncome + late, free = before.freeAtStart - cost
+  const limit = free > 0 ? Math.min(daily, floorTo(free / days, 100)) : 0
+  return {
+    daily, days, limit, free: before.freeMoney - cost, incomeDate: addDays(i.nextIncomeDate, late) as Day,
+    lasts: lastsFor(free, daily, days), short: Math.max(0, daily * days - free), risk: riskOf(limit, daily),
+  }
 }

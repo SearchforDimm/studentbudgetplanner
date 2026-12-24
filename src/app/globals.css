@@ -40,6 +40,7 @@
   ::placeholder { color: var(--color-muted); opacity: 1; }
 }
 @media (min-width: 640px) { html { background: #e9e5d9; } }
+@media print { html, body, body > div { background: #fff !important; } section, tr { break-inside: avoid; } * { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

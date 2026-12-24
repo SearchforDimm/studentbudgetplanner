@@ -1,6 +1,6 @@
 # Spec Teknis — Student Budget Planner (Web)
 
-> **Status 22 Des 2026:** MVP sudah dibangun. Bagian 0 mencatat keputusan yang berbeda dari rencana awal; kalau ada yang bertentangan dengan bagian lain, bagian 0 yang berlaku.
+> **Status 24 Des 2026:** MVP dan versi desktop (frame Desktop 01–10) sudah dibangun. Bagian 0 mencatat keputusan yang berbeda dari rencana awal; kalau ada yang bertentangan dengan bagian lain, bagian 0 yang berlaku.
 
 ## 0. Keputusan saat implementasi
 
@@ -21,6 +21,17 @@
 - Preset (kebutuhan/keinginan/tabungan): Hemat 70/10/20, Seimbang 70/13,33/16,67, Fleksibel 65/25/10.
 - Saran geser memilih kategori paling longgar yang tidak punya tagihan, jadi di skenario frame 11 donornya bisa berbeda dari gambar.
 - Laporan: periode berjalan dibandingkan dengan batas aman hari ini; periode lama dengan jatah rata-rata dari anggarannya, karena batas per hari tidak disimpan.
+
+**Desktop dan fitur baru (24 Des 2026)**
+- Menu samping mulai 1024px, grid beberapa kolom mulai 1280px. Di bawah 1024px tetap kolom mobile 480px. Satu DOM untuk keduanya sebisa mungkin; `data-wide` di layout melepas batas 480px.
+- Simulasi What-If membandingkan beli sekarang, tunda (uang masuk + 7 hari), dan batal, lewat `compareOptions()`. Ini menggantikan `simulatePurchase()` dan tiga vonis lama. Batas turun kurang dari 10% = aman, lebih dari 40% = berisiko.
+- Stress Test (`/simulasi?mode=darurat`) ikut menghitung biaya wajib yang jatuh di hari-hari keterlambatan.
+- Tabungan disimpan sebagai pindahan (`savings_moves`), jadi saldo = saldo awal + transaksi − pindahan. `from_balance = false` untuk uang yang memang sudah terpisah sebelum dicatat. Menghapus target mengembalikan isinya ke saldo.
+- "Minggu ini" dihitung per 7 hari dari awal periode, bukan dari Senin. "3 bulan" = tiga periode anggaran terakhir.
+- Pengingat hanya muncul di Beranda saat app dibuka. Belum ada push atau email.
+- Foto profil dikecilkan di browser ke JPEG 128px dan disimpan di tabel `profiles`, jadi tidak perlu bucket Storage.
+- Masukan pengguna masuk ke tabel `feedback`; dibaca dari dashboard Supabase.
+- Tidak dibuat dari desain: centang "Ingat saya" dan baris syarat & privasi (dokumennya belum ada).
 
 ## 1. Tech stack
 

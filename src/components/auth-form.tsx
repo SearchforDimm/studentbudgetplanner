@@ -34,6 +34,7 @@ export function AuthForm({ failed }: { failed: boolean }) {
   const [mode, setMode] = useState<'in' | 'up'>('in')
   return (
     <div className="space-y-5">
+      <div className="hidden lg:block"><h1 className="text-[32px] leading-tight font-extrabold tracking-tight">{mode === 'in' ? 'Selamat datang lagi' : 'Buat akun'}</h1><p className="mt-1.5 mb-7 text-[15px] text-muted">{mode === 'in' ? 'Masuk untuk lanjut mencatat dan melihat daya tahan uangmu.' : 'Atur saldo dan uang masuk, lalu lihat uangmu cukup sampai kapan.'}</p></div>
       <Segmented label="Masuk atau daftar" value={mode} onChange={setMode} options={[['in', 'Masuk'], ['up', 'Daftar']]} />
       <Credentials key={mode} mode={mode} failed={failed} />
     </div>

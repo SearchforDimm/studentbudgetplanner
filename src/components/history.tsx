@@ -9,7 +9,7 @@ import { addDays, fmtShort, type Day } from '@/lib/date'
 import { rupiah } from '@/lib/format'
 import { useCatat } from './catat'
 import { CATEGORY_ICON } from './icons'
-import { Button, Card, Chip, Row, Segmented, Sheet, inputClass } from './ui'
+import { Button, Card, Chip, IconTile, Segmented, Sheet, inputClass } from './ui'
 
 type Filters = { q: string; category?: Slug; type?: 'expense' | 'income'; all: boolean }
 
@@ -35,9 +35,10 @@ export function HistoryFilters(f: Filters) {
             onChange={(e) => { const q = e.target.value; setText(q); clearTimeout(timer.current); timer.current = setTimeout(() => go({ q }), 350) }} /></label>
         <button type="button" onClick={() => setOpen(true)} aria-label={active ? 'Filter lanjutan, aktif' : 'Filter lanjutan'} className={`grid size-[52px] place-items-center rounded-full border ${active ? 'border-primary bg-primary text-surface' : 'border-line bg-surface text-primary'}`}><Funnel size={18} aria-hidden /></button>
       </form>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]" role="group" aria-label="Kategori">
-        <Chip on={!f.category} onClick={() => go({ category: undefined })}>Semua</Chip>
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0" role="group" aria-label="Kategori">
+        <Chip on={!f.category && f.type !== 'income'} onClick={() => go({ category: undefined, ...(f.type === 'income' && { type: undefined }) })}>Semua</Chip>
         {CATEGORIES.map((c) => <Chip key={c.slug} on={f.category === c.slug} onClick={() => go({ category: c.slug, type: undefined })}>{c.name}</Chip>)}
+        <Chip className="hidden lg:inline-flex" on={f.type === 'income'} onClick={() => go({ category: undefined, type: 'income' })}>Pemasukan</Chip>
       </div>
       {open && (
         <Sheet title="Filter" onClose={() => setOpen(false)}>
@@ -61,14 +62,18 @@ export function HistoryGroups({ items, today }: { items: (Tx & { dayTotal: numbe
     return (
       <section key={d}>
         <div className="mb-2 flex justify-between px-1 text-[13px] text-muted"><h2 className="font-medium tracking-normal">{prefix}{fmtShort(d)}</h2><span>{rupiah(list[0].dayTotal)}</span></div>
-        <Card className="py-1!">
-          {list.map((t) => (
-            <button key={t.id} type="button" onClick={() => open({ tx: t })} className="block w-full border-t border-line text-left first:border-t-0">
-              <Row icon={t.category ? CATEGORY_ICON[t.category] : ArrowDownLeft} tone={t.category === 'jajan' ? 'warn' : 'ok'} title={t.note || (t.category ? categoryName(t.category) : 'Pemasukan')}
-                sub={`${t.category ? categoryName(t.category) : 'Pemasukan'} · ${t.isObligation ? 'Kebutuhan wajib' : t.time}`}
-                right={<span className={t.type === 'income' ? 'text-primary' : ''}>{t.type === 'income' ? `+${rupiah(t.amount)}` : rupiah(-t.amount)}</span>} />
-            </button>
-          ))}
+        <Card className="py-1! lg:rounded-none lg:border-0 lg:border-t lg:bg-transparent lg:p-0!">
+          {list.map((t) => {
+            const Icon = t.category ? CATEGORY_ICON[t.category] : ArrowDownLeft, warn = t.category === 'jajan', kind = t.category ? categoryName(t.category) : 'Pemasukan'
+            return (
+              <button key={t.id} type="button" onClick={() => open({ tx: t })} className="grid w-full grid-cols-[40px_1fr_auto] items-center gap-x-3 border-t border-line py-3 text-left first:border-t-0 lg:grid-cols-[1.5fr_1fr_110px_110px] lg:px-1 lg:hover:bg-hint">
+                <span className="row-span-2 lg:hidden"><IconTile icon={Icon} tone={warn ? 'warn' : 'ok'} /></span>
+                <span className="truncate font-semibold">{t.note || kind}</span>
+                <span className={`row-span-2 text-right font-bold lg:order-last lg:row-span-1 ${t.type === 'income' ? 'text-primary' : ''}`}>{t.type === 'income' ? `+${rupiah(t.amount)}` : rupiah(-t.amount)}</span>
+                <span className="text-[12px] text-muted lg:contents"><span className={`lg:truncate lg:text-[13px] ${warn ? 'lg:text-amber-ink' : ''}`}>{kind}</span><span className="lg:hidden"> · </span><span className="lg:text-[13px]">{t.isObligation ? 'Kebutuhan wajib' : t.time}</span></span>
+              </button>
+            )
+          })}
         </Card>
       </section>
     )

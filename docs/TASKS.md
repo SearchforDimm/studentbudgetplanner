@@ -91,5 +91,5 @@ Format: `[ ] ID — tugas` · *acceptance criteria*. Ukuran: S (≤ ½ hari), M 
 - [ ] B1 Profil & pengaturan lengkap (kategori kustom, tambah/hapus sumber uang) — **versi dasar `/profil` sudah ada**
 - [ ] B2 Ringkasan akhir periode — **pindah periode lewat konfirmasi di Beranda sudah ada**
 - [ ] B3 Notifikasi push peringatan anggaran
-- [ ] B4 Layout desktop khusus (bukan kolom tengah)
-- [ ] B5 Ekspor laporan (PDF/CSV)
+- [x] B4 Layout desktop khusus (frame Desktop 01–10), termasuk Tabungan, Bantuan, dan Stress Test
+- [x] B5 Ekspor laporan (PDF lewat cetak browser, CSV lewat `/ekspor`)

@@ -3,7 +3,7 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { today } from '@/lib/clock'
 import { addDays, addMonths, type Day } from '@/lib/date'
-import { loadHistory, loadReport, loadState } from '@/lib/data'
+import { loadExport, loadGoals, loadHistory, loadReport, loadState, loadWishes } from '@/lib/data'
 import { asUser, pgliteDb, postgresDb, type Db, type Query } from '@/lib/db'
 import { migrateLocal } from '@/lib/migrate-local'
 import * as m from '@/lib/mutations'
@@ -68,7 +68,10 @@ describe.each(['pglite', 'postgres'])('driver %s', (driver) => {
 
   it('RLS: user B tidak melihat dan tidak bisa mengubah data user A', async () => {
     const t = await expense(10_000)
-    for (const table of ['profiles', 'accounts', 'income_sources', 'academic_events', 'obligations', 'periods', 'category_budgets', 'transactions', 'app_events']) {
+    await as(0, (c) => m.saveGoal(c, { name: 'Milik A', target: 100_000, targetDate: null, already: 50_000 }, null))
+    await as(0, (c) => m.addWish(c, { name: 'Milik A', amount: 1000, category: 'jajan', remindOn: null }))
+    await as(0, (c) => m.sendFeedback(c, 'saran', 'Halo'))
+    for (const table of ['savings_goals', 'savings_moves', 'wishes', 'feedback', 'profiles', 'accounts', 'income_sources', 'academic_events', 'obligations', 'periods', 'category_budgets', 'transactions', 'app_events']) {
       const col = table === 'profiles' ? 'id' : 'user_id'
       const seen = await as(1, (c) => c.q<{ n: number }>(`select count(*)::int n from ${table} where ${col} <> $1::text::uuid`, [users[1]]))
       expect([table, seen[0].n]).toEqual([table, 0])
@@ -80,7 +83,54 @@ describe.each(['pglite', 'postgres'])('driver %s', (driver) => {
     const periodA = (await state(0)).period.id
     expect(await as(1, (c) => c.q('select * from report_by_category($1::text::uuid)', [periodA]))).toEqual([])
     await expect(as(1, (c) => c.q("insert into category_budgets (user_id, period_id, category, limit_amount) values ($1::text::uuid, $2::text::uuid, 'makan', 1)", [users[1], periodA]))).rejects.toThrow()
+    const goalA = (await as(0, (c) => loadGoals(c.q)))[0].id
+    await expect(as(1, (c) => m.moveSavings(c, goalA, 1000))).rejects.toThrow('tidak ditemukan')
+    await expect(as(1, (c) => c.q('insert into savings_moves (user_id, goal_id, amount) values ($1::text::uuid, $2::text::uuid, 1)', [users[1], goalA]))).rejects.toThrow()
+    await as(0, (c) => m.deleteGoal(c, goalA))
+    await as(0, (c) => c.q('update savings_moves set from_balance = false')) // saldo skenario berikutnya kembali seperti semula
     await as(0, (c) => m.setTransactionDeleted(c, t.id, true))
+  })
+
+  it('tabungan: pindah dari saldo, ambil lagi, hapus mengembalikan isinya', async () => {
+    const before = await state()
+    const goals = () => as(0, (c) => loadGoals(c.q))
+    await as(0, (c) => m.lockBuffer(c, 100_000))
+    const [e] = await goals()
+    expect(e).toMatchObject({ kind: 'emergency', saved: 100_000, target: 300_000 })
+    expect((await state()).balance).toBe(before.balance - 100_000)
+    await as(0, (c) => m.lockBuffer(c, 10_000)) // yang kedua menambah, bukan membuat baru
+    expect((await goals()).map((g) => g.saved)).toEqual([110_000])
+    await as(0, (c) => m.moveSavings(c, e.id, -110_000))
+    expect((await state()).runway).toEqual(before.runway)
+    await expect(as(0, (c) => m.moveSavings(c, e.id, -1))).rejects.toThrow('tinggal Rp0')
+    await expect(as(0, (c) => m.moveSavings(c, e.id, before.runway.freeMoney + 1))).rejects.toThrow('Uang bebasmu tinggal')
+
+    // Uang yang sudah terkumpul di luar app tidak mengurangi saldo, tapi masuk ke saldo saat targetnya dihapus.
+    await as(0, (c) => m.saveGoal(c, { name: 'Tiket', target: 350_000, targetDate: '2026-12-20', already: 200_000 }, null))
+    expect((await state()).balance).toBe(before.balance)
+    const g = (await goals()).find((x) => x.name === 'Tiket')!
+    await as(0, (c) => m.moveSavings(c, g.id, 5_000))
+    await as(0, (c) => m.deleteGoal(c, g.id))
+    expect((await state()).balance).toBe(before.balance + 200_000)
+    expect((await goals()).map((x) => x.name)).toEqual(['Dana darurat'])
+    await as(0, (c) => m.adjustBalance(c, before.balance))
+  })
+
+  it('nanti dulu, profil, pengingat, dan ekspor', async () => {
+    await as(0, (c) => m.addWish(c, { name: 'Sepatu', amount: 250_000, category: 'pribadi', remindOn: '2026-11-16' }))
+    const [w] = await as(0, (c) => loadWishes(c.q))
+    expect(w).toMatchObject({ name: 'Sepatu', remindOn: '2026-11-16' })
+    await as(1, (c) => m.deleteWish(c, w.id))
+    expect(await as(0, (c) => loadWishes(c.q))).toHaveLength(2)
+    await as(0, (c) => m.updateProfile(c, { name: 'Raka', busyDays: [1, 2], campus: 'UNJ', study: 'PTIK', residence: 'kos' }))
+    await as(0, (c) => m.setAlerts(c, { warn80: true, warn100: true, daily: false, agenda: true, weekly: true }))
+    expect(await state()).toMatchObject({ busyDays: [1, 2], profile: { campus: 'UNJ', residence: 'kos' }, alerts: { daily: false, weekly: true } })
+    expect((await state(1)).profile.campus).toBe('')
+    await expect(as(0, (c) => m.setAvatar(c, 'data:text/html;base64,AAAA'))).rejects.toThrow()
+    const a = await expense(7_000, 'jajan', '2026-10-28', 'ekspor')
+    expect((await as(0, (c) => loadExport(c.q, '2026-10-28', '2026-10-28'))).map((t) => t.note)).toContain('ekspor')
+    expect(await as(0, (c) => loadExport(c.q, null, '2026-10-27'))).toEqual([])
+    await as(0, (c) => m.setTransactionDeleted(c, a.id, true))
   })
 
   it('catat → angka berubah → batalkan → angka kembali', async () => {
@@ -158,7 +208,19 @@ describe.each(['pglite', 'postgres'])('driver %s', (driver) => {
     expect(r.periods).toHaveLength(2)
     expect(r.current).toMatchObject({ totalIn: 1_500_000, totalOut: 0 })
     expect(r.previous!.totalOut).toBeGreaterThan(0)
-    expect(r.previous!.period.endDate).toBe(addDays('2026-11-09', -1))
+    expect(r.previous!.end).toBe(addDays('2026-11-09', -1))
+    const week = await as(0, (c) => loadReport(c.q, c.today, undefined, 'minggu'))
+    expect(week.current).toMatchObject({ start: '2026-11-09', end: '2026-11-10', days: 2 })
+    const three = await as(0, (c) => loadReport(c.q, c.today, undefined, '3bulan'))
+    expect(three.current).toMatchObject({ start: '2026-10-28', end: '2026-11-10', totalOut: r.previous!.totalOut, budget: 3_000_000 })
     vi.stubEnv('FAKE_TODAY', '2026-10-28')
+  })
+  it('hapus akun menghapus semua data sendiri saja', async () => {
+    await as(1, (c) => m.deleteAccount(c))
+    const count = async (t: string, col: string, i: number) => (await pg.query<{ n: number }>(`select count(*)::int n from ${t} where ${col} = $1`, [users[i]])).rows[0].n
+    for (const [t, col] of [['auth.users', 'id'], ['profiles', 'id'], ['obligations', 'user_id'], ['app_events', 'user_id']]) {
+      expect([t, await count(t, col, 1)]).toEqual([t, 0])
+      expect(await count(t, col, 0), t).toBeGreaterThan(0)
+    }
   })
 })

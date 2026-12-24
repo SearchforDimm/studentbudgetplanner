@@ -39,4 +39,6 @@ export const fmtMid = fmt({ weekday: 'long', day: 'numeric', month: 'short' })
 export const fmtShort = fmt({ weekday: 'short', day: 'numeric', month: 'short' })
 /** 9 Nov */
 export const fmtDay = fmt({ day: 'numeric', month: 'short' })
-export const fmtRange = (a: Day, b: Day) => `${fmtDay(a)} – ${fmtDay(b)}`
+/** Des 2026 */
+export const fmtMonth = fmt({ month: 'short', year: 'numeric' })
+export const fmtRange = (a: Day, b: Day) => (a === b ? fmtDay(a) : `${fmtDay(a)} – ${fmtDay(b)}`)
