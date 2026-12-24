@@ -20,8 +20,10 @@ export function Faq() {
   const [q, setQ] = useState('')
   const found = FAQ.filter((x) => x.join(' ').toLowerCase().includes(q.trim().toLowerCase()))
   return (
-    <Card>
-      <label className="relative mb-3 block"><span className="sr-only">Cari pertanyaan</span><Search size={18} className="absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari pertanyaan, mis. uang bebas" className={`${inputClass} pl-11!`} /></label>
+    <div className="space-y-4 lg:space-y-0 lg:rounded-card lg:border lg:border-line lg:bg-surface lg:p-5">
+      <label className="relative block lg:mb-3"><span className="sr-only">Cari pertanyaan</span><Search size={18} className="absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari pertanyaan, mis. uang bebas" className={`${inputClass} pl-11!`} /></label>
+      <div className="max-lg:rounded-card max-lg:border max-lg:border-line max-lg:bg-surface max-lg:px-5 max-lg:pt-5 max-lg:pb-1">
+      <h2 className="mb-1 text-[16px] font-bold lg:sr-only">Pertanyaan umum</h2>
       {found.map(([title, text]) => (
         <details key={title} name="faq" open={title === FAQ[0][0]} className="group border-t border-line first-of-type:border-t-0">
           <summary className="flex min-h-[56px] cursor-pointer items-center justify-between gap-3 text-[15px] font-semibold">{title}<ChevronDown size={18} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden /></summary>
@@ -29,7 +31,8 @@ export function Faq() {
         </details>
       ))}
       <p aria-live="polite" className={found.length ? 'sr-only' : 'py-4 text-center text-muted'}>{found.length ? `${found.length} pertanyaan` : 'Tidak ada yang cocok. Kirim pertanyaanmu lewat masukan.'}</p>
-    </Card>
+      </div>
+    </div>
   )
 }
 
@@ -42,7 +45,7 @@ export function FeedbackForm() {
       <CardTitle className="mb-3">Kirim masukan</CardTitle>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => sendFeedback(v), () => { setV({ ...v, message: '' }); toast.success('Masukan terkirim. Terima kasih!') }) }}>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Jenis masukan">{KINDS.map(([k, text]) => <Chip key={k} on={v.kind === k} onClick={() => setV({ ...v, kind: k })}>{text}</Chip>)}</div>
-        <Field label="Pesan"><textarea required rows={4} maxLength={2000} value={v.message} onChange={(e) => setV({ ...v, message: e.target.value })} placeholder="Ceritakan singkat saja" className={`${inputClass} py-3`} /></Field>
+        <Field label="Pesan"><textarea required rows={4} maxLength={2000} value={v.message} onChange={(e) => setV({ ...v, message: e.target.value })} placeholder="Ceritakan yang kamu butuhkan" className={`${inputClass} py-3`} /></Field>
         <Button type="submit" className="w-full" busy={busy} disabled={!v.message.trim()}>Kirim</Button>
       </form>
     </Card>

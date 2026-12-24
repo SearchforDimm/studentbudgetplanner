@@ -23,11 +23,11 @@ export const obligationInput = z.object({
 })
 export const eventInput = z.object({ name: name80, tag: z.enum(['academic', 'organization']), startDate: day, endDate: day })
   .refine((e) => e.endDate >= e.startDate, { error: 'Tanggal selesai harus setelah tanggal mulai', path: ['endDate'] })
-export const sourceInput = z.object({ kind: z.enum(['parents', 'scholarship', 'parttime']), amount, nextDate: day, recurring: z.boolean() })
+export const sourceInput = z.object({ kind: z.enum(['parents', 'scholarship', 'parttime', 'other']), amount, nextDate: day, recurring: z.boolean() })
 
 export const setupInput = z.object({
   balances: z.object({ total: amountOrZero, cash: amountOrZero, bank: amountOrZero, ewallet: amountOrZero }),
-  sources: z.array(sourceInput).min(1, 'Pilih sumber uangmu dulu').max(3),
+  sources: z.array(sourceInput).min(1, 'Pilih sumber uangmu dulu').max(4),
   obligations: z.array(obligationInput).max(50),
   events: z.array(z.object({ event: eventInput, costs: z.array(obligationInput).max(20) })).max(20),
 }).refine((s) => new Set(s.sources.map((x) => x.kind)).size === s.sources.length, 'Sumber uang tidak boleh dobel')

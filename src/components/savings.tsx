@@ -1,8 +1,8 @@
 'use client'
 
-import { CalendarDays, Lock, Pencil, Plus, Target } from 'lucide-react'
+import { CalendarDays, Lock, Pencil, Plus, Shield, Target } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { addWish, deleteGoal, deleteWish, lockBuffer, moveSavings, saveGoal } from '@/app/actions'
 import type { Wish } from '@/lib/data'
@@ -12,9 +12,9 @@ import type { Goal, GoalPlan, SavingsPlan } from '@/lib/runway/savings'
 import { AmountInput, Button, Card, CardTitle, DateInput, Field, IconTile, Progress, Sheet, inputClass } from './ui'
 import { useAction } from './use-action'
 
-export function AddGoal({ today, variant, className }: { today: Day; variant?: 'primary' | 'outline'; className?: string }) {
+export function AddGoal({ today, variant, className, label = 'Tambah target' }: { today: Day; variant?: 'primary' | 'outline'; className?: string; label?: ReactNode }) {
   const [open, setOpen] = useState(false)
-  return <><Button variant={variant} className={className} onClick={() => setOpen(true)}><Plus size={18} aria-hidden />Tambah target</Button>{open && <GoalSheet today={today} onClose={() => setOpen(false)} />}</>
+  return <><Button variant={variant} className={className} onClick={() => setOpen(true)}><Plus size={18} aria-hidden />{label}</Button>{open && <GoalSheet today={today} onClose={() => setOpen(false)} />}</>
 }
 
 function GoalSheet({ goal, today, onClose }: { goal?: Goal; today: Day; onClose: () => void }) {
@@ -62,7 +62,7 @@ export function EmergencyCard({ plan, buffer, free, today, income }: { plan: Sav
   const g = plan.emergency
   return (
     <section aria-label="Dana darurat" className="rounded-card bg-primary p-5 text-surface lg:p-6">
-      <div className="flex items-center justify-between"><h2 className="text-[16px] font-bold lg:text-[18px]">Dana darurat</h2>{g && <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[12px] font-bold"><Lock size={13} aria-hidden />Terkunci</span>}</div>
+      <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-[16px] font-bold lg:text-[18px]"><Shield size={18} className="lg:hidden" aria-hidden />Dana darurat</h2>{g && <span className="inline-flex items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-[12px] font-bold text-primary lg:bg-white/15 lg:text-surface"><Lock size={13} className="hidden lg:block" aria-hidden />Terkunci</span>}</div>
       {!g ? (
         <><p className="mt-2 mb-4">Belum ada. Mulai dengan {rupiah(buffer)}, cukup untuk sekitar 3 hari makan dan transport. Targetnya {rupiah(buffer * 3)}, bisa diubah nanti.</p>
           <Button variant="outline" className="w-full" busy={busy} onClick={() => run(() => lockBuffer(buffer), () => toast.success('Dana darurat dibuat'))}>Mulai dengan {rupiah(buffer)}</Button></>
@@ -70,9 +70,9 @@ export function EmergencyCard({ plan, buffer, free, today, income }: { plan: Sav
         <>
           <p className="mt-3 flex flex-wrap items-baseline gap-x-2"><span className="text-[36px] leading-tight font-extrabold tracking-tighter lg:text-[44px]">{rupiah(g.saved)}</span><span className="text-[#dde6df]">dari target {rupiah(g.target)}</span></p>
           <div className="mt-3 mb-2"><Progress value={g.pct} label="Dana darurat terkumpul" fill="bg-mint" track="bg-white/20" /></div>
-          <p className="flex flex-wrap justify-between gap-x-4 text-[13px] text-[#dde6df]"><b className="text-surface">{g.pct}% terkumpul</b>{plan.emergencyDone && <span>Lengkap {fmtMonth(plan.emergencyDone)} kalau menabung {rupiah(plan.emergencyPer)} tiap uang masuk</span>}</p>
+          <p className="flex flex-wrap justify-between gap-x-4 text-[13px] text-[#dde6df]"><b className="text-surface">{g.pct}% terkumpul</b>{plan.emergencyDone && <span>Lengkap {fmtMonth(plan.emergencyDone)}<span className="hidden lg:inline"> kalau menabung {rupiah(plan.emergencyPer)} tiap uang masuk</span></span>}</p>
           <p className="mt-4 text-[#dde6df]">Tidak dihitung sebagai uang bebas. Pakai hanya untuk kejadian mendadak, misalnya uang yang masuk {fmtDay(income)} terlambat.</p>
-          <div className="mt-5 grid grid-cols-2 gap-3"><Button variant="outline" onClick={() => setOpen({ goal: g, mode: 'in' })}>Tambah dana</Button><Button className="border border-white/40" disabled={!g.saved} onClick={() => setOpen({ goal: g, mode: 'out' })}>Pakai saat darurat</Button></div>
+          <div className="mt-5 grid grid-cols-2 gap-3"><Button variant="outline" onClick={() => setOpen({ goal: g, mode: 'in' })}>Tambah dana</Button><Button className="border border-white/40 max-lg:px-1! max-lg:text-[14px]!" disabled={!g.saved} onClick={() => setOpen({ goal: g, mode: 'out' })}>Pakai saat darurat</Button></div>
           <button type="button" className="mt-2 min-h-11 text-[13px] font-semibold underline underline-offset-4" onClick={() => setOpen({ goal: g, mode: 'edit' })}>Ubah target</button>
         </>
       )}
@@ -91,16 +91,17 @@ export function GoalList({ plan, free, today }: { plan: SavingsPlan; free: numbe
       {plan.goals.map((g) => (
         <div key={g.id} className="border-t border-line py-4 first-of-type:border-t-0">
           <div className="flex items-center gap-3">
-            <IconTile icon={Target} />
-            <div className="min-w-0 flex-1"><p className="truncate font-semibold">{g.name}</p><p className="text-[12px] text-muted">{g.targetDate ? `Untuk ${fmtDay(g.targetDate)} ${g.targetDate.slice(0, 4)}` : 'Tanpa tanggal'}{g.per > 0 && ` · ${rupiah(g.per)} per uang masuk`}</p></div>
-            <button type="button" aria-label={`Ubah ${g.name}`} className="grid size-11 place-items-center rounded-full text-primary hover:bg-hint" onClick={() => setOpen({ goal: g, mode: 'edit' })}><Pencil size={16} aria-hidden /></button>
+            <span className="hidden lg:block"><IconTile icon={Target} /></span>
+            <div className="min-w-0 flex-1"><p className="flex justify-between gap-3 font-semibold"><span className="truncate">{g.name}</span><b className="lg:hidden">{rupiah(g.saved)}</b></p><p className="text-[12px] text-muted">{g.targetDate ? `Untuk ${fmtDay(g.targetDate)} ${g.targetDate.slice(0, 4)}` : 'Tanpa tanggal'}{g.per > 0 && ` · ${rupiah(g.per)} per uang masuk`}</p></div>
+            <button type="button" aria-label={`Ubah ${g.name}`} className="hidden size-11 place-items-center rounded-full text-primary hover:bg-hint lg:grid" onClick={() => setOpen({ goal: g, mode: 'edit' })}><Pencil size={16} aria-hidden /></button>
           </div>
-          <div className="mt-3 mb-2"><Progress value={g.pct} label={`${g.name} terkumpul`} /></div>
-          <div className="flex flex-wrap items-center justify-between gap-x-3"><span className="text-[13px]"><b>{rupiah(g.saved)}</b> <span className="text-muted">dari {rupiah(g.target)} · {statusText(g)}</span></span>
-            <span className="flex max-sm:-ml-3">{g.saved > 0 && <button type="button" aria-label={`Ambil dari ${g.name}`} className="min-h-11 px-3 text-[13px] font-semibold text-muted" onClick={() => setOpen({ goal: g, mode: 'out' })}>Ambil</button>}{g.status !== 'done' && <button type="button" aria-label={`Tambah dana ke ${g.name}`} className="min-h-11 px-3 text-[13px] font-semibold text-primary" onClick={() => setOpen({ goal: g, mode: 'in' })}>Tambah dana</button>}</span></div>
+          <div className="mt-3 mb-2"><Progress value={g.pct} tone={g.status === 'behind' ? 'warn' : 'ok'} label={`${g.name} terkumpul`} /></div>
+          <div className="flex flex-wrap items-center justify-between gap-x-3"><span className="hidden text-[13px] lg:inline"><b>{rupiah(g.saved)}</b> <span className="text-muted">dari {rupiah(g.target)} · {statusText(g)}</span></span>
+            <span className="flex w-full justify-between gap-3 text-[12px] lg:hidden"><b className={`font-semibold ${g.status === 'behind' ? 'text-amber-ink' : 'text-primary'}`}>{statusText(g)}</b><span className="shrink-0 text-muted">dari {rupiah(g.target)}</span></span>
+            <span className="flex max-lg:-mb-2 max-lg:-ml-3"><button type="button" aria-label={`Ubah target ${g.name}`} className="min-h-11 px-3 text-[13px] font-semibold text-muted lg:hidden" onClick={() => setOpen({ goal: g, mode: 'edit' })}>Ubah</button>{g.saved > 0 && <button type="button" aria-label={`Ambil dari ${g.name}`} className="min-h-11 px-3 text-[13px] font-semibold text-muted" onClick={() => setOpen({ goal: g, mode: 'out' })}>Ambil</button>}{g.status !== 'done' && <button type="button" aria-label={`Tambah dana ke ${g.name}`} className="min-h-11 px-3 text-[13px] font-semibold text-primary" onClick={() => setOpen({ goal: g, mode: 'in' })}>Tambah dana</button>}</span></div>
         </div>
       ))}
-      <AddGoal today={today} variant="outline" className="mt-2 w-full" />
+      <AddGoal today={today} variant="outline" className="mt-2 w-full max-lg:border-dashed max-lg:border-[#b9c2b8]" label={<span>Tambah target<span className="lg:hidden"> baru</span></span>} />
       <Sheets open={open} free={free} today={today} onClose={() => setOpen(null)} />
     </Card>
   )
@@ -118,8 +119,9 @@ export const WishList = ({ wishes }: { wishes: Wish[] }) => (
     {!wishes.length && <p className="py-3 text-muted">Masih kosong. Simpan dari halaman Simulasi.</p>}
     {wishes.map((w) => (
       <div key={w.id} className="flex flex-wrap items-center gap-x-3 border-t border-line py-3 first-of-type:border-t-0">
-        <div className="min-w-32 flex-1"><p className="truncate font-semibold">{w.name}</p><p className="text-[12px] text-muted">{rupiah(w.amount)} · {w.remindOn ? <span title={fmtFull(w.remindOn)}>Diingatkan {fmtDay(w.remindOn)}</span> : 'Belum ada tanggal'}</p></div>
-        <div className="flex items-center max-sm:-ml-2"><Link href={`/simulasi?harga=${w.amount}&nama=${encodeURIComponent(w.name)}`} aria-label={`Simulasikan lagi ${w.name}`} className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold text-primary">Simulasikan lagi</Link><DropWish wish={w} /></div>
+        <div className="min-w-0 flex-1 lg:min-w-32"><p className="truncate font-semibold">{w.name}</p><p className="text-[12px] text-muted"><span className="hidden lg:inline">{rupiah(w.amount)} · </span>{w.remindOn ? <span className="max-lg:font-semibold max-lg:text-amber-ink" title={fmtFull(w.remindOn)}>Diingatkan {fmtDay(w.remindOn)}</span> : 'Belum ada tanggal'}</p></div>
+        <b className="shrink-0 lg:hidden">{rupiah(w.amount)}</b>
+        <div className="flex items-center max-lg:-mb-2 max-lg:-ml-2 max-lg:w-full"><Link href={`/simulasi?harga=${w.amount}&nama=${encodeURIComponent(w.name)}`} aria-label={`Simulasikan lagi ${w.name}`} className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold text-primary">Simulasikan lagi</Link><DropWish wish={w} /></div>
       </div>
     ))}
   </Card>

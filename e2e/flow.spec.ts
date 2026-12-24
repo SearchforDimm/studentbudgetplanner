@@ -38,7 +38,7 @@ test('daftar → onboarding → catat → peringatan → geser → simulasi → 
     await p.getByRole('dialog').getByRole('button', { name: 'Simpan' }).click()
   }
   await expect(p.getByText('2× Rp25.000')).toBeVisible()
-  await expect(p.getByText('Rp140.000')).toBeVisible()
+  await expect(p.getByText('Rp140.000', { exact: true })).toBeVisible()
   await p.getByRole('button', { name: 'Lanjut' }).click()
 
   // 05 Jadwal akademik
@@ -122,7 +122,7 @@ test('daftar → onboarding → catat → peringatan → geser → simulasi → 
 
   // Laporan
   await p.getByRole('link', { name: 'Laporan' }).click()
-  await expect(p.getByText('Pengeluaran terbesar: Jajan & ngopi, Rp55.000 (100% dari total).').first()).toBeVisible()
+  await expect(p.getByText('Rp55.000 · 100%')).toBeVisible()
   await expect(p.getByText('Perbandingan muncul setelah periode ini selesai.')).toBeVisible()
 
   // Desktop: form selalu terbuka di Riwayat, dan ekspor CSV aman dari rumus
@@ -141,7 +141,7 @@ test('daftar → onboarding → catat → peringatan → geser → simulasi → 
 
   // Akun: foto, masukan, lalu hapus akun
   await p.goto('/profil')
-  await p.getByLabel('Ganti foto').setInputFiles('src/app/icon.png')
+  await p.getByLabel('Ganti foto').first().setInputFiles('src/app/icon.png')
   await expect(p.getByText('Foto diganti')).toBeVisible()
   await expect(p.getByRole('button', { name: 'Hapus foto' })).toBeVisible()
   await p.goto('/bantuan')

@@ -46,6 +46,61 @@ for (const width of [390, 360, 1024, 1440]) {
   })
 }
 
+test('desktop: onboarding dengan panel ringkasan, simpan & lanjut nanti, dan form di samping', async ({ page: p }) => {
+  test.setTimeout(90_000)
+  await p.setViewportSize({ width: 1440, height: 900 })
+  const mail = `dea-${Date.now()}@mahasiswa.test`, sandi = p.getByLabel('Kata sandi', { exact: true }), panel = p.getByRole('complementary', { name: 'Langkah pengaturan awal' })
+  const next = () => p.getByRole('button', { name: 'Lanjut', exact: true }).click()
+  await p.goto('/masuk')
+  await p.getByText('Daftar', { exact: true }).first().click()
+  await p.getByLabel('Nama panggilan').fill('Dea')
+  await p.getByLabel('Email').fill(mail)
+  await sandi.fill('sandi-untuk-tes')
+  await p.getByRole('button', { name: 'Daftar', exact: true }).click()
+  await p.getByLabel('Saldo total').fill('600000')
+  expect(await a11y(p)).toEqual([])
+
+  await p.getByRole('button', { name: 'Simpan & lanjut nanti' }).click()
+  await expect(p).toHaveURL(/\/masuk/)
+  await p.evaluate(() => sessionStorage.clear()) // seperti membuka browser lagi besoknya
+  await p.getByLabel('Email').fill(mail)
+  await sandi.fill('sandi-untuk-tes')
+  await p.getByRole('button', { name: 'Masuk', exact: true }).click()
+  await expect(p.getByLabel('Saldo total')).toHaveValue('Rp600.000')
+  await next()
+
+  await p.getByRole('button', { name: 'Sumber lain' }).click()
+  await p.getByLabel('Tanggal masuk').fill('2026-11-09')
+  await p.getByLabel('Jumlah').fill('1500000')
+  await expect(panel.getByText('12 hari · Rp50.000/hari')).toBeVisible()
+  expect(await a11y(p)).toEqual([])
+  await next()
+
+  await p.getByLabel('Nama', { exact: true }).fill('Bayar kos')
+  await p.getByLabel('Biaya', { exact: true }).fill('140000')
+  await p.getByLabel('Tanggal', { exact: true }).fill('2026-11-01')
+  await p.getByRole('button', { name: 'Tambahkan ke daftar' }).click()
+  await expect(panel.getByText('12 hari · Rp38.300/hari')).toBeVisible()
+  expect(await a11y(p)).toEqual([])
+  await next()
+
+  await p.getByLabel('Nama kegiatan').fill('UTS Ganjil')
+  await p.getByLabel('Mulai').fill('2026-11-02')
+  await p.getByLabel('Selesai').fill('2026-11-06')
+  await p.getByLabel('Estimasi biaya').fill('40000')
+  await p.getByRole('button', { name: 'Tambahkan kegiatan' }).click()
+  await expect(panel.getByText('12 hari · Rp35.000/hari')).toBeVisible()
+  expect(await a11y(p)).toEqual([])
+  await p.getByRole('button', { name: 'Lihat hasil' }).click()
+
+  await expect(p.getByRole('heading', { name: 'Ini daya tahan uangmu, Dea' })).toBeVisible()
+  expect(await a11y(p)).toEqual([])
+  await p.getByRole('button', { name: /Cek agenda biaya/ }).click()
+  await expect(p).toHaveURL(/tab=agenda/)
+  await expect(p.getByText('sumber lain Rp1.500.000')).toBeVisible()
+  expect(await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('onboarding:')))).toEqual([])
+})
+
 test('desktop: menu samping menggantikan menu bawah', async ({ page: p }) => {
   await p.setViewportSize({ width: 1440, height: 900 })
   await login(p)

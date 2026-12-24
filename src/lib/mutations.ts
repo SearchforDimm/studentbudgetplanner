@@ -279,7 +279,7 @@ export async function receiveIncome(c: Ctx, sourceId: string, amount: number, ne
   await c.q('update periods set end_date = $2::text::date where id = $1::text::uuid', [s.period.id, addDays(start, -1)])
   await createPeriod(c, start, nextDate, amount, s.period.preset)
 }
-export const SOURCE_NAME = { parents: 'Kiriman orang tua', scholarship: 'Beasiswa', parttime: 'Kerja part-time' } as const
+export const SOURCE_NAME = { parents: 'Kiriman orang tua', scholarship: 'Beasiswa', parttime: 'Kerja part-time', other: 'Sumber lain' } as const
 
 const moveSource = (c: Ctx, id: string, d: Day) =>
   c.q('update income_sources set next_date = $2::text::date, recurrence_day = $3::smallint where id = $1::text::uuid', [id, d, dayOfMonth(d)])

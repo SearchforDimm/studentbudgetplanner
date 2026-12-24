@@ -49,7 +49,7 @@ describe.each(['pglite', 'postgres'])('driver %s', (driver) => {
       on = postgresDb(`postgres://postgres:postgres@127.0.0.1:${port}/postgres`)
     } else on = pgliteDb(pg)
     for (const i of [0, 1]) {
-      await as(i, (c) => m.saveSetup(c, `User ${i}`, setup))
+      await as(i, (c) => m.saveSetup(c, `User ${i}`, { ...setup, sources: [{ ...setup.sources[0], kind: 'other' }] })) // butuh migrasi 20261225000001
       await as(i, (c) => m.saveSetup(c, `User ${i}`, setup)) // "Ubah data" lalu simpan lagi
       await as(i, (c) => m.finishSetup(c))
     }

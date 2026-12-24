@@ -31,7 +31,10 @@
 - Pengingat hanya muncul di Beranda saat app dibuka. Belum ada push atau email.
 - Foto profil dikecilkan di browser ke JPEG 128px dan disimpan di tabel `profiles`, jadi tidak perlu bucket Storage.
 - Masukan pengguna masuk ke tabel `feedback`; dibaca dari dashboard Supabase.
-- Tidak dibuat dari desain: centang "Ingat saya" dan baris syarat & privasi (dokumennya belum ada).
+- Onboarding desktop (Figma section "new"): panel kiri menghitung ringkasan sementara dari jawaban yang belum disimpan. "Simpan & lanjut nanti" menyimpan jawaban di `localStorage` perangkat itu lalu keluar; belum ikut ke perangkat lain. Terhapus setelah "Mulai pakai".
+- Sumber uang keempat `other` ("Sumber lain") butuh migrasi `20261225000001_other_source.sql`.
+- Versi HP baru untuk Agenda, Stress Test, Laporan, Tabungan, Akun, dan Bantuan memakai komponen yang sama dengan desktop. Tombol yang tidak ada di gambar (Bayar, Ubah/Ambil/Tambah dana, Ganti foto, Samakan saldo) tetap ada. Grafik belanja per hari di Laporan HP diganti tren mingguan.
+- Tidak dibuat dari desain: "[email kelompok]" di Bantuan (alamatnya belum ada), centang "Ingat saya" dan baris syarat & privasi (dokumennya belum ada).
 
 ## 1. Tech stack
 

@@ -54,7 +54,7 @@ export function Field({ label, error, children, className }: { label: string; er
 }
 
 export function AmountInput({ value, onChange, className, ...p }: Omit<ComponentProps<'input'>, 'value' | 'onChange'> & { value: number; onChange: (n: number) => void }) {
-  return <input {...p} inputMode="numeric" autoComplete="off" placeholder="Rp0" value={value ? rupiah(value) : ''} onChange={(e) => onChange(parseRupiah(e.target.value))} className={cx(inputClass, 'font-semibold', className)} />
+  return <input placeholder="Rp0" {...p} inputMode="numeric" autoComplete="off" value={value ? rupiah(value) : ''} onChange={(e) => onChange(parseRupiah(e.target.value))} className={cx(inputClass, 'font-semibold', className)} />
 }
 
 /** Input tanggal bawaan browser, ditampilkan dalam format Indonesia. */
@@ -70,8 +70,8 @@ export function DateInput({ value, onChange, min, max, text, icon: Icon, label }
   )
 }
 
-export const Switch = ({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) => (
-  <RSwitch.Root checked={checked} onCheckedChange={onChange} aria-label={label} className="relative h-8 w-[52px] shrink-0 rounded-full bg-[#8d948b] transition-colors before:absolute before:-inset-2 data-[state=checked]:bg-primary">
+export const Switch = ({ checked, onChange, label, id }: { checked: boolean; onChange: (v: boolean) => void; label: string; id?: string }) => (
+  <RSwitch.Root id={id} checked={checked} onCheckedChange={onChange} aria-label={label} className="relative h-8 w-[52px] shrink-0 rounded-full bg-[#8d948b] transition-colors before:absolute before:-inset-2 data-[state=checked]:bg-primary">
     <RSwitch.Thumb className="block size-6 translate-x-1 rounded-full bg-white transition-transform data-[state=checked]:translate-x-6" />
   </RSwitch.Root>
 )

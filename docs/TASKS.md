@@ -92,4 +92,5 @@ Format: `[ ] ID — tugas` · *acceptance criteria*. Ukuran: S (≤ ½ hari), M 
 - [ ] B2 Ringkasan akhir periode — **pindah periode lewat konfirmasi di Beranda sudah ada**
 - [ ] B3 Notifikasi push peringatan anggaran
 - [x] B4 Layout desktop khusus (frame Desktop 01–10), termasuk Tabungan, Bantuan, dan Stress Test
+- [x] B6 Onboarding desktop dan 6 layar HP versi baru (Figma section "new")
 - [x] B5 Ekspor laporan (PDF lewat cetak browser, CSV lewat `/ekspor`)

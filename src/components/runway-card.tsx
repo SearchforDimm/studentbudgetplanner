@@ -3,12 +3,12 @@ import { rupiah } from '@/lib/format'
 import type { Runway } from '@/lib/runway/runway'
 import { Badge } from './bits'
 
-export function SegmentBar({ total, filled, small }: { total: number; filled: number; small?: boolean }) {
+export function SegmentBar({ total, filled, small, color = 'bg-mint' }: { total: number; filled: number; small?: boolean; color?: string }) {
   // shortcut: di atas 31 hari segmen diringkas supaya tetap terlihat di layar 360px.
   const n = Math.min(total, 31), f = Math.round((filled / total) * n)
   return (
     <div className="flex gap-1" aria-hidden>
-      {Array.from({ length: n }, (_, i) => <span key={i} className={`${small ? 'h-1.5' : 'h-2'} flex-1 rounded-full ${i < f ? 'bg-mint' : 'bg-danger-light'}`} />)}
+      {Array.from({ length: n }, (_, i) => <span key={i} className={`${small ? 'h-1.5' : 'h-2'} flex-1 rounded-full ${i < f ? color : 'bg-danger-light'}`} />)}
     </div>
   )
 }

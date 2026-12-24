@@ -4,9 +4,9 @@ import { ChevronRight, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { deleteEvent, deleteObligation, payObligation, saveEvent, saveObligation, skipObligation } from '@/app/actions'
 import type { AcademicEvent } from '@/lib/data'
-import { addDays, fmtDay, fmtRange, fmtShort, weekday, type Day } from '@/lib/date'
+import { addDays, fmtDay, fmtMid, fmtRange, fmtShort, weekday, type Day } from '@/lib/date'
 import { rupiah } from '@/lib/format'
-import type { Obligation, Upcoming } from '@/lib/runway/runway'
+import { expandObligations, type Obligation, type Upcoming } from '@/lib/runway/runway'
 import type { EventInput, ObligationInput } from '@/lib/schemas'
 import { AgendaCalendar } from './agenda-calendar'
 import { undoToast } from './catat'
@@ -16,6 +16,7 @@ import { Badge, Button, Card, CardTitle, Chip, IconTile, Row, Sheet } from './ui
 import { useAction } from './use-action'
 import { toast } from 'sonner'
 
+const KIND = { routine: 'Rutin', academic: 'Akademik', organization: 'Organisasi', planned: 'Rencana beli' } as const
 const REPEAT = { once: 'Sekali', weekly: 'Tiap minggu', monthly: 'Tiap bulan' }
 // Status tinggal di Akun menentukan biaya rutin mana yang ditawarkan.
 const SUGGEST = {
@@ -45,13 +46,21 @@ export function Agenda({ today, until, upcoming, obligations, events, reserved, 
   const add = (o: Partial<ObligationInput> = {}, eventId: string | null = null) => setEdit({ id: null, eventId, o: { name: '', category: 'lainnya', amount: 0, dueDate: '', recurrence: 'once', source: 'routine', ...o } })
   const has = (name: string) => obligations.some((o) => o.name.toLowerCase().includes(name.toLowerCase().split(' ').at(-1)!))
   const suggestions = residence ? SUGGEST[residence].filter(([name]) => !has(name)) : []
+  const sum = (k: keyof typeof KIND) => upcoming.reduce((a, o) => a + (o.source === k ? o.amount : 0), 0)
+  // Biaya terdekat setelah uang masuk terlihat di kalender, tapi belum disisihkan.
+  const after = expandObligations(obligations, addDays(until, 7)).find((o) => o.due >= until)
   return (
     <>
-      <section className="flex items-center justify-between rounded-card bg-primary px-5 py-4 text-surface lg:hidden"><h2 className="text-[14px] font-medium tracking-normal">Disisihkan sampai {fmtDay(until)}</h2><p className="text-[20px] font-extrabold">{rupiah(reserved)}</p></section>
-      <Button className="w-full lg:hidden" onClick={() => add()}><Plus size={18} aria-hidden />Tambah biaya</Button>
+      <section className="rounded-card bg-primary p-5 text-surface lg:hidden">
+        <div className="flex items-center justify-between gap-3"><h2 className="text-[13px] font-medium tracking-normal">Sudah disisihkan dari uang bebas</h2><Badge tone="warn">Radar</Badge></div>
+        <p className="mt-1 text-[36px] leading-tight font-extrabold tracking-tighter">{rupiah(reserved)}</p>
+        <p className="mt-1.5 text-[13px] text-[#dde6df]">{upcoming.length ? `${upcoming.length} agenda sampai uang masuk ${fmtMid(until)}. Uang ini tidak ikut dihitung sebagai uang bebas.` : `Tidak ada biaya wajib sampai uang masuk ${fmtMid(until)}.`}</p>
+        <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-white/15 pt-3">{(['routine', 'academic', 'organization', 'planned'] as const).filter((k) => k !== 'planned' || sum(k)).map((k) => <div key={k}><dt className="text-[12px] text-[#dde6df]">{KIND[k]}</dt><dd className="text-[15px] font-bold">{rupiah(sum(k))}</dd></div>)}</dl>
+      </section>
+      <Card className="p-4! lg:hidden"><AgendaCalendar today={today} income={until} obligations={obligations} events={events} /></Card>
       <Card className="pb-2! lg:pb-5!">
-        <div className="mb-1 flex items-center gap-2.5 lg:mb-4"><CardTitle><span className="lg:hidden">Akan datang</span><span className="hidden lg:inline">Agenda Biaya</span></CardTitle>
-          <span className="hidden lg:block"><Badge tone="warn">Radar + kalender akademik</Badge></span><b className="ml-auto hidden text-primary lg:block">{rupiah(reserved)} sudah disisihkan dari uang bebas</b></div>
+        <div className="mb-4 hidden items-center gap-2.5 lg:flex"><CardTitle>Agenda Biaya</CardTitle>
+          <Badge tone="warn">Radar + kalender akademik</Badge><b className="ml-auto text-primary">{rupiah(reserved)} sudah disisihkan dari uang bebas</b></div>
         <div className="xl:grid xl:grid-cols-[1.45fr_1fr] xl:gap-7">
           <div className="hidden lg:mb-5 lg:block xl:mb-0"><AgendaCalendar today={today} income={until} obligations={obligations} events={events} /></div>
           <div>
@@ -60,17 +69,19 @@ export function Agenda({ today, until, upcoming, obligations, events, reserved, 
               return (
                 <div key={o.id + o.due} className="border-t border-line first:border-t-0">
                   {(i === 0 || weekName(upcoming[i - 1].due, today) !== group) && <h3 className="pt-3 text-[13px] font-semibold tracking-normal text-muted first:pt-1">{group}</h3>}
-                  <Row icon={CATEGORY_ICON[o.category]} tone={o.source === 'routine' ? 'ok' : 'warn'} title={o.name} sub={`${late ? 'Terlambat, ' : ''}${fmtShort(o.due)} · ${rupiah(o.amount)}`} subTone={late ? 'text-danger-ink' : undefined}
-                    right={next && <button type="button" onClick={() => setPay(o)} aria-label={`Bayar ${o.name}`} className="min-h-11 rounded-full bg-soft px-4 text-[13px] font-semibold text-primary hover:bg-mint">Bayar</button>} />
+                  <Row icon={CATEGORY_ICON[o.category]} tone={o.source === 'routine' ? 'ok' : 'warn'} title={o.name} sub={<>{late && 'Terlambat, '}{fmtShort(o.due)}<span className="lg:hidden"> · {kindName(o)}</span><span className="hidden lg:inline"> · {rupiah(o.amount)}</span></>} subTone={late ? 'text-danger-ink' : o.source === 'academic' ? 'text-amber-ink lg:text-muted' : undefined}
+                    right={next ? <button type="button" onClick={() => setPay(o)} className="min-h-11 text-right lg:rounded-full lg:bg-soft lg:px-4 lg:hover:bg-mint"><span className="block leading-tight lg:hidden">{rupiah(o.amount)}</span><span className="text-[12px] font-semibold text-primary lg:text-[13px]">Bayar<span className="sr-only"> {o.name}</span></span></button> : <span className="lg:hidden">{rupiah(o.amount)}</span>} />
                 </div>
               )
             })}
             {!upcoming.length && <p className="py-3 text-muted">Tidak ada biaya wajib sampai {fmtDay(until)}.</p>}
-            {upcoming.length > 0 && <p className="mt-2 hidden justify-between rounded-btn bg-hint px-4 py-3 lg:flex"><span className="text-muted">Total sampai {fmtDay(until)}</span><b>{rupiah(reserved)}</b></p>}
+            {upcoming.length > 0 && <p className="mt-2 flex justify-between rounded-btn bg-hint px-4 py-3"><span className="text-muted">Total sampai {fmtDay(until)}</span><b>{rupiah(reserved)}</b></p>}
+            {after && <p className="py-3 text-[12px] text-muted lg:hidden">{after.name} {fmtDay(after.due)} masuk periode berikutnya, jadi belum dihitung.</p>}
             {suggestions.length > 0 && <div className="py-3"><p className="mb-2 text-[13px] text-muted">Mungkin kamu juga punya:</p><div className="flex flex-wrap gap-2">{suggestions.map(([name, category, recurrence]) => <Chip key={name} icon={Plus} aria-pressed={undefined} onClick={() => add({ name, category, recurrence })}>{name}</Chip>)}</div></div>}
           </div>
         </div>
       </Card>
+      <Button className="w-full lg:hidden" onClick={() => add()}><Plus size={18} aria-hidden />Tambah agenda biaya</Button>
       <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
       <Card>
         <CardTitle className="mb-3">Kegiatan akademik & organisasi</CardTitle>
@@ -112,6 +123,7 @@ export function Agenda({ today, until, upcoming, obligations, events, reserved, 
   )
 }
 
+const kindName = (o: Obligation) => o.source === 'routine' ? { once: 'Rutin', weekly: 'Rutin mingguan', monthly: 'Rutin bulanan' }[o.recurrence] : o.source === 'academic' ? 'Kalender akademik' : KIND[o.source]
 const monday = (d: Day) => addDays(d, -((weekday(d) + 6) % 7))
 function weekName(due: Day, today: Day) {
   if (due < today) return 'Terlambat'

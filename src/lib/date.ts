@@ -41,4 +41,5 @@ export const fmtShort = fmt({ weekday: 'short', day: 'numeric', month: 'short' }
 export const fmtDay = fmt({ day: 'numeric', month: 'short' })
 /** Des 2026 */
 export const fmtMonth = fmt({ month: 'short', year: 'numeric' })
-export const fmtRange = (a: Day, b: Day) => (a === b ? fmtDay(a) : `${fmtDay(a)} – ${fmtDay(b)}`)
+/** 2–6 Nov, atau 28 Okt – 8 Nov kalau bulannya beda. */
+export const fmtRange = (a: Day, b: Day) => (a === b ? fmtDay(a) : a.slice(0, 7) === b.slice(0, 7) ? `${dayOfMonth(a)}–${fmtDay(b)}` : `${fmtDay(a)} – ${fmtDay(b)}`)

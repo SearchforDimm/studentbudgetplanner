@@ -30,8 +30,14 @@ export function SourcesCard({ sources, today }: { sources: (Source & { name: str
   return (
     <Card className="pb-2!">
       <CardTitle className="mb-1">Uang masuk</CardTitle>
-      {sources.map((s) => <Row key={s.id} title={s.name} sub={`${s.recurring ? 'Tiap bulan, berikutnya' : 'Sekali,'} ${fmtShort(s.nextDate)}`}
-        right={<span className="flex items-center gap-3">{rupiah(s.amount)}<button type="button" aria-label={`Ubah ${s.name}`} onClick={() => setEdit(s)} className="min-h-11 rounded-full bg-soft px-4 text-[13px] font-semibold text-primary hover:bg-mint">Ubah</button></span>} />)}
+      {sources.map((s) => (
+        <div key={s.id} className="border-t border-line py-3 first-of-type:border-t-0 lg:hidden">
+          <dl>{([['Sumber', s.name], ['Jumlah', rupiah(s.amount)], ['Tanggal', `${s.recurring ? `Tiap tgl ${s.recurrenceDay} · ` : 'Sekali · '}${fmtShort(s.nextDate)}`]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-t border-line py-2.5 first:border-t-0"><dt className="text-muted">{k}</dt><dd className="text-right font-bold">{v}</dd></div>)}</dl>
+          <Button variant="outline" className="mt-1 w-full" onClick={() => setEdit(s)}>{sources.length > 1 ? `Ubah ${s.name.toLowerCase()}` : 'Ubah uang masuk'}</Button>
+        </div>
+      ))}
+      <div className="hidden lg:block">{sources.map((s) => <Row key={s.id} title={s.name} sub={`${s.recurring ? 'Tiap bulan, berikutnya' : 'Sekali,'} ${fmtShort(s.nextDate)}`}
+        right={<span className="flex items-center gap-3">{rupiah(s.amount)}<button type="button" aria-label={`Ubah ${s.name}`} onClick={() => setEdit(s)} className="min-h-11 rounded-full bg-soft px-4 text-[13px] font-semibold text-primary hover:bg-mint">Ubah</button></span>} />)}</div>
       {edit && <SourceSheet source={edit} name={edit.name} today={today} onClose={() => setEdit(null)} />}
     </Card>
   )
@@ -64,10 +70,8 @@ async function toAvatar(file: File) {
 }
 
 const DAYS = [[1, 'Sen'], [2, 'Sel'], [3, 'Rab'], [4, 'Kam'], [5, 'Jum'], [6, 'Sab'], [0, 'Min']] as const
-export function ProfileForm({ profile, busyDays, email }: { profile: Profile; busyDays: number[]; email: string }) {
-  const { avatar, ...rest } = profile
-  const [v, set] = useState({ ...rest, busyDays })
-  const [busy, run] = useAction()
+/** `main` = kepala halaman Akun di HP. */
+export function Identity({ profile: { name, avatar }, email, main }: { profile: Profile; email: string; main?: boolean }) {
   const [saving, runPhoto] = useAction()
   const pick = async (file?: File) => {
     if (!file) return
@@ -76,17 +80,28 @@ export function ProfileForm({ profile, busyDays, email }: { profile: Profile; bu
     runPhoto(() => setAvatar(data), () => toast.success('Foto diganti'))
   }
   return (
-    <Card>
-      <div className="mb-5 flex items-center gap-4">
-        <Avatar name={profile.name} src={avatar} className="size-16 text-[26px]" />
-        <div className="min-w-0 flex-1"><p className="truncate text-[18px] font-extrabold">{profile.name}</p><p className="truncate text-[13px] text-muted">{email}</p>
+      <div className="flex items-center gap-4">
+        <Avatar name={name} src={avatar} dark={main} className="size-16 text-[26px]" />
+        <div className="min-w-0 flex-1">{main ? <h1 className="truncate pt-2 text-[24px] leading-tight font-extrabold">{name}</h1> : <p className="truncate text-[18px] font-extrabold">{name}</p>}<p className="truncate text-[13px] text-muted">{email}</p>
           <div className="flex gap-4 text-[13px] font-semibold text-primary">
             <label className="flex min-h-11 cursor-pointer items-center rounded has-focus-visible:outline-2 has-focus-visible:outline-primary">{saving ? 'Sebentar…' : 'Ganti foto'}<input type="file" accept="image/*" className="sr-only" disabled={saving} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} /></label>
             {avatar && <button type="button" className="min-h-11 text-muted" disabled={saving} onClick={() => runPhoto(() => setAvatar(null), () => toast.success('Foto dihapus'))}>Hapus foto</button>}
           </div></div>
       </div>
+  )
+}
+
+export function ProfileForm({ profile, busyDays, email }: { profile: Profile; busyDays: number[]; email: string }) {
+  const { name, campus, study, residence } = profile
+  const [v, set] = useState({ name, campus, study, residence, busyDays })
+  const [busy, run] = useAction()
+  return (
+    <Card>
+      <div className="mb-5 hidden lg:block"><Identity profile={profile} email={email} /></div>
+      <CardTitle className="mb-3 lg:hidden">Profil</CardTitle>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => updateProfile(v), () => toast.success('Profil diperbarui')) }}>
         <Field label="Nama panggilan"><input required value={v.name} maxLength={40} onChange={(e) => set({ ...v, name: e.target.value })} className={inputClass} /></Field>
+        <Field label="Email" className="lg:hidden"><input readOnly value={email} className={`${inputClass} bg-hint! text-muted`} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Kampus"><input value={v.campus} maxLength={80} placeholder="Contoh: UNJ" onChange={(e) => set({ ...v, campus: e.target.value })} className={inputClass} /></Field>
           <Field label="Program studi · angkatan"><input value={v.study} maxLength={80} placeholder="Contoh: PTIK 2024" onChange={(e) => set({ ...v, study: e.target.value })} className={inputClass} /></Field>
@@ -124,8 +139,8 @@ export function DataCard() {
   return (
     <Card>
       <CardTitle>Data & privasi</CardTitle><p className="mt-1 mb-4 text-muted">Semua transaksi dicatat manual. Tidak ada rekening bank yang disambungkan.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <a href="/ekspor" download className={buttonClass('outline')}><Download size={18} aria-hidden />Ekspor data (CSV)</a>
+      <div className="grid grid-cols-2 gap-3">
+        <a href="/ekspor" download className={buttonClass('outline', 'px-2!')}><Download size={18} aria-hidden />Ekspor CSV</a>
         <Button variant="danger" className="bg-danger-soft" onClick={() => setTyped('')}>Hapus akun</Button>
       </div>
       {typed !== null && (

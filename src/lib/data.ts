@@ -12,7 +12,7 @@ import type { Goal } from './runway/savings'
 import { fastestRiser, groupWeeks, type Spend } from './runway/weeks'
 import { average, computeRunway, expandObligations, recentDailySpend, type Obligation, type RunwayInput } from './runway/runway'
 
-export type Source = { id: string; kind: 'parents' | 'scholarship' | 'parttime'; amount: number; nextDate: Day; recurring: boolean; recurrenceDay: number }
+export type Source = { id: string; kind: 'parents' | 'scholarship' | 'parttime' | 'other'; amount: number; nextDate: Day; recurring: boolean; recurrenceDay: number }
 export type AcademicEvent = { id: string; name: string; tag: 'academic' | 'organization'; startDate: Day; endDate: Day }
 export type Tx = { id: string; type: 'expense' | 'income'; amount: number; category: Slug | null; day: Day; time: string; note: string; isObligation: boolean }
 export type Period = { id: string; startDate: Day; endDate: Day; budgetTotal: number; preset: Preset; override: number | null; adaptiveRatio: number | null }
