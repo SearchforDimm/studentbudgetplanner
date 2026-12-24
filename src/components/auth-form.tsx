@@ -43,7 +43,7 @@ export function AuthForm({ failed }: { failed: boolean }) {
 
 function Credentials({ mode, failed }: { mode: 'in' | 'up'; failed: boolean }) {
   const up = mode === 'up'
-  const [state, action, busy] = useActionState(up ? signUp : signIn, failed ? { error: 'Link-nya sudah tidak berlaku. Coba lagi.' } : null)
+  const [state, action, busy] = useActionState(up ? signUp : signIn, failed ? { error: 'Link-nya tidak bisa dibuka. Kalau tadi konfirmasi email, coba langsung masuk.' } : null)
   const [google, googleAction, googleBusy] = useActionState(signInGoogle, null)
   return (
     <>

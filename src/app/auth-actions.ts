@@ -11,12 +11,23 @@ export type AuthState = { error?: string; message?: string; email?: string; name
 
 const site = () => process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 
+const AUTH_ERROR: Record<string, string> = {
+  invalid_credentials: 'Email atau kata sandi salah.',
+  // Supabase hanya mengirim kode ini kalau kata sandinya benar, jadi tidak membocorkan akun orang lain.
+  email_not_confirmed: 'Emailmu belum dikonfirmasi. Buka link di email dari Supabase (cek juga folder spam). Kalau tidak ada, daftar lagi dengan email yang sama untuk kirim ulang.',
+  user_already_exists: 'Email ini sudah terdaftar. Coba masuk.',
+  over_email_send_rate_limit: 'Terlalu banyak email konfirmasi terkirim. Coba lagi sekitar satu jam lagi.',
+  over_request_rate_limit: 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.',
+  email_address_not_authorized: 'Email konfirmasi belum bisa dikirim ke alamat ini.',
+}
+
 export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   const e = email.safeParse(form.get('email')), typed = String(form.get('email') ?? '')
   if (!e.success) return { error: e.error.issues[0].message, email: typed }
   const pw = String(form.get('password') ?? '')
-  const ok = isLocal ? await localAuth.signIn(e.data, pw) : !(await (await supabase()).auth.signInWithPassword({ email: e.data, password: pw })).error
-  if (!ok) return { error: 'Email atau kata sandi salah.', email: typed }
+  const error = isLocal ? ((await localAuth.signIn(e.data, pw)) ? null : { code: 'invalid_credentials' })
+    : (await (await supabase()).auth.signInWithPassword({ email: e.data, password: pw })).error
+  if (error) return { error: AUTH_ERROR[error.code ?? ''] ?? 'Masuk gagal. Coba lagi sebentar.', email: typed }
   redirect('/')
 }
 
@@ -28,7 +39,7 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     if (!(await localAuth.signUp(e.data, p.data, n.data))) return { ...back, error: 'Email ini sudah terdaftar. Coba masuk.' }
   } else {
     const { data, error } = await (await supabase()).auth.signUp({ email: e.data, password: p.data, options: { data: { name: n.data }, emailRedirectTo: `${site()}/auth/callback` } })
-    if (error) return { ...back, error: error.code === 'user_already_exists' ? 'Email ini sudah terdaftar. Coba masuk.' : 'Pendaftaran gagal. Coba lagi sebentar.' }
+    if (error) return { ...back, error: AUTH_ERROR[error.code ?? ''] ?? 'Pendaftaran gagal. Coba lagi sebentar.' }
     if (!data.session) return { ...back, message: 'Cek emailmu untuk konfirmasi, lalu masuk.' }
   }
   redirect('/onboarding/saldo')
